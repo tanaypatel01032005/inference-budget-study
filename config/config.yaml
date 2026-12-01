@@ -27,23 +27,28 @@ sheshnag:
 models:
   - name: qwen25-7b
     repo_id: Qwen/Qwen2.5-7B-Instruct
+    ollama_tag: qwen2.5:7b
     family: Qwen 2.5 (Alibaba)
     params: 7.6B
   - name: llama31-8b
     repo_id: meta-llama/Llama-3.1-8B-Instruct
+    ollama_tag: llama3.1:8b
     family: Llama 3.1 (Meta)
     params: 8.0B
   - name: gemma2-9b
     repo_id: google/gemma-2-9b-it
+    ollama_tag: gemma2:9b
     family: Gemma 2 (Google)
     params: 9.2B
   - name: phi4-mini
     repo_id: microsoft/Phi-4-mini-instruct
+    ollama_tag: phi4-mini
     family: Phi-4 (Microsoft)
     params: 3.8B
     trust_remote_code: true
   - name: ministral-8b
     repo_id: mistralai/Ministral-8B-Instruct-2410
+    ollama_tag: ministral-3:8b
     family: Ministral (Mistral AI)
     params: 8.0B
 

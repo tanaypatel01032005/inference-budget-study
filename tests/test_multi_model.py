@@ -14,6 +14,7 @@ from scripts.run_hf_local import (
     load_completed_ids,
     resolve_models,
 )
+from scripts.run_ollama import resolve_ollama_tag
 from src.inference_budget.analysis import (
     compute_marginal_gains,
     create_multi_model_comparison_plot,
@@ -34,6 +35,8 @@ class TestHFRunnerHelpers:
         repos = [m["repo_id"] for m in models]
         assert len(set(names)) == 5
         assert len(set(repos)) == 5
+        ollama_tags = [resolve_ollama_tag(m) for m in models]
+        assert len(set(ollama_tags)) == 5
 
     def test_resolve_models(self):
         config = load_config()
