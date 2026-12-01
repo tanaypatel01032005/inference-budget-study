@@ -42,7 +42,11 @@ Thumbs.db
 .pytest_cache/
 .pytest_temp/
 
+# Local isolated caches
+.cache/
+
 # Mock and pilot outputs
 results/mock/
 results/pilot/
+results/smoke_*.jsonl
 batch-*_output.jsonl

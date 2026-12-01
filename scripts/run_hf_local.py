@@ -22,7 +22,13 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src.inference_budget.config import get_generation_params, load_config, load_env, resolve_path
+from src.inference_budget.config import (
+    configure_isolated_caches,
+    get_generation_params,
+    load_config,
+    load_env,
+    resolve_path,
+)
 from src.inference_budget.dataset import load_processed_dataset
 from src.inference_budget.prompting import format_prompt, load_prompt_template
 
@@ -347,6 +353,7 @@ def main():
     )
     args = parser.parse_args()
 
+    configure_isolated_caches()
     load_env()
     config = load_config()
     models = resolve_models(config, args.model, args.all)

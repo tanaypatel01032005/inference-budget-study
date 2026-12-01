@@ -132,3 +132,24 @@ def get_generation_params(config: Dict[str, Any]) -> Dict[str, Any]:
     if gen.get("seed") is not None:
         params["seed"] = gen["seed"]
     return params
+
+
+def configure_isolated_caches(cache_root: Optional[Path] = None) -> Path:
+    """Keep HF, PyTorch, Matplotlib, pip, and temp caches inside the project."""
+    root = cache_root or (PROJECT_ROOT / ".cache")
+    cache_map = {
+        "HF_HOME": root / "huggingface",
+        "HF_HUB_CACHE": root / "huggingface" / "hub",
+        "HF_DATASETS_CACHE": root / "huggingface" / "datasets",
+        "TORCH_HOME": root / "torch",
+        "PIP_CACHE_DIR": root / "pip",
+        "MPLCONFIGDIR": root / "matplotlib",
+        "TMPDIR": root / "tmp",
+        "TEMP": root / "tmp",
+        "TMP": root / "tmp",
+    }
+    for env_key, path in cache_map.items():
+        path.mkdir(parents=True, exist_ok=True)
+        os.environ.setdefault(env_key, str(path))
+    os.environ.setdefault("PYTHONNOUSERSITE", "1")
+    return root

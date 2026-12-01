@@ -19,7 +19,7 @@ from src.inference_budget.analysis import (
     create_multi_model_comparison_plot,
     create_multi_model_marginal_gain_plot,
 )
-from src.inference_budget.config import load_config
+from src.inference_budget.config import configure_isolated_caches, load_config
 from src.inference_budget.evaluation import parse_sheshnag_results
 
 
@@ -51,6 +51,16 @@ class TestHFRunnerHelpers:
         custom = resolve_models(config, model_arg="some-org/Custom-Model-7B", run_all=False)
         assert custom[0]["name"] == "custom-model-7b"
         assert custom[0]["repo_id"] == "some-org/Custom-Model-7B"
+
+    def test_configure_isolated_caches(self, tmp_path, monkeypatch):
+        import os
+        for key in ("HF_HOME", "HF_HUB_CACHE", "TORCH_HOME", "PIP_CACHE_DIR"):
+            monkeypatch.delenv(key, raising=False)
+        root = configure_isolated_caches(cache_root=tmp_path / ".cache")
+        assert root.is_dir()
+        assert Path(os.environ["HF_HOME"]) == root / "huggingface"
+        assert Path(os.environ["TORCH_HOME"]) == root / "torch"
+        assert Path(os.environ["PIP_CACHE_DIR"]) == root / "pip"
 
     def test_resume_skips_completed_ids_and_parses_cleanly(self, tmp_path):
         out_path = tmp_path / "qwen_results.jsonl"
