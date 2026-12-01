@@ -335,3 +335,113 @@ def generate_summary_json(
     
     print(f"Saved summary JSON to {output_path}")
     return output_path
+
+
+def create_multi_model_comparison_plot(
+    model_results: Dict[str, Tuple[pd.DataFrame, Dict[int, Tuple[float, float, float]]]],
+    output_path: Optional[Path] = None,
+) -> Path:
+    """Plot accuracy vs. number of generations across multiple models.
+
+    Args:
+        model_results: Mapping from display label -> (summary_df, ci_data).
+        output_path: Where to save the figure.
+
+    Returns:
+        Path to the saved figure.
+    """
+    fig, ax = plt.subplots(figsize=(11, 6.5))
+    palette = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b"]
+    markers = ["o", "s", "^", "D", "v", "P"]
+
+    all_n = set()
+    for idx, (label, (summary_df, ci_data)) in enumerate(model_results.items()):
+        sorted_df = summary_df.sort_values("N")
+        n_values = sorted_df["N"].values
+        all_n.update(int(n) for n in n_values)
+        accuracies = sorted_df["accuracy"].values * 100
+        color = palette[idx % len(palette)]
+        marker = markers[idx % len(markers)]
+
+        if ci_data:
+            ci_lower = np.array([ci_data[int(n)][1] * 100 for n in n_values])
+            ci_upper = np.array([ci_data[int(n)][2] * 100 for n in n_values])
+            ax.plot(
+                n_values, accuracies, marker=marker, linewidth=2.2, markersize=7,
+                color=color, label=label,
+            )
+            ax.fill_between(n_values, ci_lower, ci_upper, color=color, alpha=0.12)
+        else:
+            ax.plot(
+                n_values, accuracies, marker=marker, linewidth=2.2, markersize=7,
+                color=color, label=label,
+            )
+
+    sorted_n = sorted(all_n)
+    ax.set_xlabel("Number of Generations (N)", fontsize=13)
+    ax.set_ylabel("Exact-Match Accuracy (%)", fontsize=13)
+    ax.set_title(
+        "Inference-Time Scaling Across Model Families\n(GSM8K Exact-Match Accuracy with 95% Bootstrap CI)",
+        fontsize=14, fontweight="bold",
+    )
+    if sorted_n:
+        ax.set_xticks(sorted_n)
+        ax.set_xlim(0, max(sorted_n) + 1.5)
+    ax.legend(fontsize=10, loc="lower right")
+    ax.grid(True, alpha=0.3)
+
+    plt.tight_layout()
+    if output_path is None:
+        output_path = Path("results/analysis/figures/multi_model_comparison.png")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+    print(f"Saved multi-model comparison plot to {output_path}")
+    return output_path
+
+
+def create_multi_model_marginal_gain_plot(
+    model_gains: Dict[str, pd.DataFrame],
+    output_path: Optional[Path] = None,
+) -> Path:
+    """Plot grouped marginal accuracy gains per transition across models."""
+    fig, ax = plt.subplots(figsize=(11, 6))
+    palette = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b"]
+
+    model_names = list(model_gains.keys())
+    if not model_names:
+        return output_path or Path("results/analysis/figures/multi_model_marginal_gain.png")
+
+    first_df = model_gains[model_names[0]]
+    transitions = [f"{int(r['from_N'])}->{int(r['to_N'])}" for _, r in first_df.iterrows()]
+    x = np.arange(len(transitions))
+    width = 0.8 / max(len(model_names), 1)
+
+    for idx, name in enumerate(model_names):
+        df = model_gains[name]
+        deltas = df["delta_accuracy"].values * 100
+        offset = (idx - (len(model_names) - 1) / 2) * width
+        ax.bar(
+            x + offset, deltas, width=width,
+            color=palette[idx % len(palette)], label=name, edgecolor="white", linewidth=0.5,
+        )
+
+    ax.set_xlabel("Generation Budget Transition", fontsize=13)
+    ax.set_ylabel("Accuracy Improvement (pp)", fontsize=13)
+    ax.set_title("Marginal Accuracy Gain Across Model Families", fontsize=14, fontweight="bold")
+    ax.set_xticks(x)
+    ax.set_xticklabels(transitions)
+    ax.axhline(y=0, color="black", linewidth=0.5)
+    ax.legend(fontsize=10)
+    ax.grid(True, alpha=0.3, axis="y")
+
+    plt.tight_layout()
+    if output_path is None:
+        output_path = Path("results/analysis/figures/multi_model_marginal_gain.png")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+    print(f"Saved multi-model marginal gain plot to {output_path}")
+    return output_path

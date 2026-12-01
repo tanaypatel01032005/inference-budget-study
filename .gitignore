@@ -42,5 +42,7 @@ Thumbs.db
 .pytest_cache/
 .pytest_temp/
 
-# Mock outputs
+# Mock and pilot outputs
 results/mock/
+results/pilot/
+batch-*_output.jsonl

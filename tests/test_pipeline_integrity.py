@@ -25,7 +25,7 @@ from src.inference_budget.batch import (
     generate_batch_jsonl,
     validate_batch_file,
 )
-from src.inference_budget.config import load_config, resolve_path
+from src.inference_budget.config import get_generation_params, load_config, resolve_path
 from src.inference_budget.dataset import load_processed_dataset
 from src.inference_budget.evaluation import (
     IncompleteResultsError,
@@ -276,11 +276,13 @@ class TestValidatorCatchesDefects:
         config = load_config()
         # Create a single line with temperature 0.9 (config default is 0.7)
         batch_file = tmp_path / "test_temp.jsonl"
+        params = get_generation_params(config)
+        params["temperature"] = 0.9
         req = create_batch_request(
             custom_id="gsm8k_q000001_g0001",
             model_id="test-model",
             prompt="Solve the following mathematical word problem carefully.\n\nProblem:\n1+1?",
-            generation_params={"temperature": 0.9, "top_p": 1.0, "max_tokens": 512},
+            generation_params=params,
         )
         batch_file.write_text(json.dumps(req) + "\n", encoding="utf-8")
         errors = validate_batch_file(batch_file, config)
@@ -293,7 +295,7 @@ class TestValidatorCatchesDefects:
             custom_id="gsm8k_q000001_g0001",
             model_id="test-model",
             prompt="A completely different prompt without the instruction prefix.",
-            generation_params={"temperature": 0.7, "top_p": 1.0, "max_tokens": 512},
+            generation_params=get_generation_params(config),
         )
         batch_file.write_text(json.dumps(req) + "\n", encoding="utf-8")
         errors = validate_batch_file(batch_file, config)
@@ -306,7 +308,7 @@ class TestValidatorCatchesDefects:
             custom_id="gsm8k_q000001_g0001",
             model_id="test-model",
             prompt="Solve the following mathematical word problem carefully.\n\nProblem:\n1+1?",
-            generation_params={"temperature": 0.7, "top_p": 1.0, "max_tokens": 512},
+            generation_params=get_generation_params(config),
         )
         # Embed an sk- key in the JSON
         raw_json = json.dumps(req)

@@ -6,23 +6,45 @@ dataset:
   name: gsm8k
   config: main
   split: test
-  sample_size: 1000
+  sample_size: 200
   random_seed: 42
 
 experiment:
-  generations_per_question: 50
-  inference_budgets: [1, 3, 5, 10, 20, 50]
+  generations_per_question: 20
+  inference_budgets: [1, 3, 5, 10, 20]
   shuffle_seed: 42
 
 generation:
   temperature: 0.7
   top_p: 1.0
-  max_tokens: 512
+  max_tokens: 1024
   seed: null  # null = independent stochastic generations
 
 sheshnag:
   base_url: "${SHESHNAG_BASE_URL}"
   model_id: "${SHESHNAG_MODEL_ID}"
+
+models:
+  - name: qwen25-7b
+    repo_id: Qwen/Qwen2.5-7B-Instruct
+    family: Qwen 2.5 (Alibaba)
+    params: 7.6B
+  - name: llama31-8b
+    repo_id: meta-llama/Llama-3.1-8B-Instruct
+    family: Llama 3.1 (Meta)
+    params: 8.0B
+  - name: gemma2-9b
+    repo_id: google/gemma-2-9b-it
+    family: Gemma 2 (Google)
+    params: 9.2B
+  - name: phi-4
+    repo_id: microsoft/phi-4
+    family: Phi-4 (Microsoft)
+    params: 14.7B
+  - name: ministral-8b
+    repo_id: mistralai/Ministral-8B-Instruct-2410
+    family: Ministral (Mistral AI)
+    params: 8.0B
 
 analysis:
   bootstrap_samples: 10000
@@ -31,7 +53,7 @@ analysis:
 
 paths:
   prompt_template: "prompts/math_reasoning.txt"
-  dataset_processed: "data/processed/gsm8k_test_1000.csv"
+  dataset_processed: "data/processed/gsm8k_test_200.csv"
   dataset_metadata: "data/metadata/dataset_metadata.json"
   batch_output: "batch/generated/sheshnag_batch.jsonl"
   batch_results: "batch/results/"

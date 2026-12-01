@@ -1,5 +1,6 @@
 """Tests for evaluation logic."""
 
+import json
 import pytest
 import sys
 from pathlib import Path
@@ -8,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import pandas as pd
 
-from src.inference_budget.evaluation import compute_accuracy
+from src.inference_budget.evaluation import compute_accuracy, parse_sheshnag_results
 from src.inference_budget.parsing import answers_match
 
 
@@ -84,4 +85,52 @@ class TestNBudgetLogic:
         assert valid_3 == 3
         assert pred_1 == "40"  # First answer
         assert pred_3 == "42"  # Majority of first 3
+
+
+class TestParseSheshnagResults:
+    """Tests for parsing both wrapped (response.body) and flat (Sheshnag) formats."""
+
+    def test_parses_both_wrapped_and_flat_responses(self, tmp_path):
+        jsonl_path = tmp_path / "results.jsonl"
+        lines = [
+            {
+                "custom_id": "gsm8k_q000001_g0001",
+                "response": {
+                    "status_code": 200,
+                    "body": {
+                        "choices": [{"message": {"content": "FINAL_ANSWER: 18"}}],
+                        "usage": {"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120},
+                    },
+                },
+                "error": None,
+            },
+            {
+                "custom_id": "gsm8k_q000001_g0002",
+                "response": {
+                    "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": "FINAL_ANSWER: $18"}}],
+                    "usage": {"prompt_tokens": 146, "completion_tokens": 210, "total_tokens": 356},
+                },
+                "error": None,
+            },
+            {
+                "custom_id": "gsm8k_q000001_g0003",
+                "response": {"error": "worker timeout"},
+                "error": None,
+            },
+        ]
+        jsonl_path.write_text("\n".join(json.dumps(x) for x in lines) + "\n", encoding="utf-8")
+
+        df = parse_sheshnag_results(jsonl_path)
+        assert len(df) == 3
+
+        assert bool(df.loc[0, "request_ok"]) is True
+        assert df.loc[0, "parsed_answer"] == "18"
+        assert df.loc[0, "completion_tokens"] == 20
+
+        assert bool(df.loc[1, "request_ok"]) is True
+        assert df.loc[1, "parsed_answer"] == "18"
+        assert df.loc[1, "completion_tokens"] == 210
+
+        assert bool(df.loc[2, "request_ok"]) is False
+        assert "worker timeout" in df.loc[2, "error"]
 

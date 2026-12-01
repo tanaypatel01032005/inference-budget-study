@@ -1,0 +1,96 @@
+"""Tests for multi-model config, HF runner formatting/resume helpers, and comparison plots."""
+
+import json
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from scripts.run_hf_local import (
+    build_pending_items,
+    format_result_record,
+    load_completed_ids,
+    resolve_models,
+)
+from src.inference_budget.analysis import (
+    compute_marginal_gains,
+    create_multi_model_comparison_plot,
+    create_multi_model_marginal_gain_plot,
+)
+from src.inference_budget.config import load_config
+from src.inference_budget.evaluation import parse_sheshnag_results
+
+
+class TestHFRunnerHelpers:
+    """Tests for Hugging Face local runner helpers and resume behavior."""
+
+    def test_config_defines_five_distinct_models(self):
+        config = load_config()
+        models = config.get("models", [])
+        assert len(models) == 5
+        names = [m["name"] for m in models]
+        repos = [m["repo_id"] for m in models]
+        assert len(set(names)) == 5
+        assert len(set(repos)) == 5
+
+    def test_resolve_models(self):
+        config = load_config()
+        all_models = resolve_models(config, model_arg=None, run_all=True)
+        assert len(all_models) == 5
+
+        single = resolve_models(config, model_arg="qwen25-7b", run_all=False)
+        assert len(single) == 1
+        assert single[0]["repo_id"] == "Qwen/Qwen2.5-7B-Instruct"
+
+        custom = resolve_models(config, model_arg="some-org/Custom-Model-7B", run_all=False)
+        assert custom[0]["name"] == "custom-model-7b"
+        assert custom[0]["repo_id"] == "some-org/Custom-Model-7B"
+
+    def test_resume_skips_completed_ids_and_parses_cleanly(self, tmp_path):
+        out_path = tmp_path / "qwen_results.jsonl"
+        rec = format_result_record(
+            custom_id="gsm8k_q000001_g0001",
+            model_id="Qwen/Qwen2.5-7B-Instruct",
+            content="Step 1...\nFINAL_ANSWER: 42",
+            finish_reason="stop",
+            prompt_tokens=100,
+            completion_tokens=25,
+        )
+        out_path.write_text(json.dumps(rec) + "\n", encoding="utf-8")
+
+        completed = load_completed_ids(out_path)
+        assert completed == {"gsm8k_q000001_g0001"}
+
+        df = pd.DataFrame([{"question_id": 1, "question": "What is 21*2?"}])
+        pending = build_pending_items(df, "Problem:\n{question}", n_generations=3, completed_ids=completed)
+        assert [cid for cid, _ in pending] == ["gsm8k_q000001_g0002", "gsm8k_q000001_g0003"]
+
+        parsed = parse_sheshnag_results(out_path)
+        assert len(parsed) == 1
+        assert bool(parsed.loc[0, "request_ok"]) is True
+        assert parsed.loc[0, "parsed_answer"] == "42"
+        assert parsed.loc[0, "completion_tokens"] == 25
+
+
+class TestMultiModelPlots:
+    """Tests for multi-model comparison plots."""
+
+    def test_multi_model_plots_generated(self, tmp_path):
+        s1 = pd.DataFrame({"N": [1, 3, 5], "accuracy": [0.70, 0.78, 0.82], "total": [200, 200, 200]})
+        s2 = pd.DataFrame({"N": [1, 3, 5], "accuracy": [0.75, 0.83, 0.86], "total": [200, 200, 200]})
+        ci1 = {1: (0.70, 0.64, 0.76), 3: (0.78, 0.72, 0.84), 5: (0.82, 0.76, 0.87)}
+        ci2 = {1: (0.75, 0.69, 0.81), 3: (0.83, 0.78, 0.88), 5: (0.86, 0.81, 0.91)}
+
+        p1 = create_multi_model_comparison_plot(
+            {"qwen25-7b (7.6B)": (s1, ci1), "llama31-8b (8.0B)": (s2, ci2)},
+            output_path=tmp_path / "comp.png",
+        )
+        p2 = create_multi_model_marginal_gain_plot(
+            {"qwen25-7b": compute_marginal_gains(s1), "llama31-8b": compute_marginal_gains(s2)},
+            output_path=tmp_path / "gains.png",
+        )
+        assert p1.exists() and p1.stat().st_size > 0
+        assert p2.exists() and p2.stat().st_size > 0
+

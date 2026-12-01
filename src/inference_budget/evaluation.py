@@ -76,6 +76,7 @@ def parse_sheshnag_results(
             
             request_ok = True
             error_text = None
+            response_body = None
             
             if error_val is not None:
                 request_ok = False
@@ -89,10 +90,11 @@ def parse_sheshnag_results(
                     request_ok = False
                     error_text = f"HTTP status {status_code}"
                 else:
-                    body = response.get("body")
-                    if isinstance(body, dict) and body.get("error"):
+                    # Support both OpenAI wrapped (response.body) and Sheshnag flat (response) formats
+                    response_body = response["body"] if "body" in response else response
+                    if isinstance(response_body, dict) and response_body.get("error"):
                         request_ok = False
-                        error_text = str(body.get("error"))
+                        error_text = str(response_body.get("error"))
             
             raw_response = ""
             parsed_answer = None
@@ -100,15 +102,13 @@ def parse_sheshnag_results(
             parse_success = False
             usage = {}
             
-            if request_ok and isinstance(response, dict):
-                response_body = response.get("body", {})
-                if isinstance(response_body, dict):
-                    choices = response_body.get("choices", [])
-                    if choices and isinstance(choices, list) and isinstance(choices[0], dict):
-                        raw_response = choices[0].get("message", {}).get("content", "") or ""
-                    parsed_answer, extraction_method = extract_model_answer(raw_response)
-                    parse_success = parsed_answer is not None
-                    usage = response_body.get("usage", {}) or {}
+            if request_ok and isinstance(response_body, dict):
+                choices = response_body.get("choices", [])
+                if choices and isinstance(choices, list) and isinstance(choices[0], dict):
+                    raw_response = choices[0].get("message", {}).get("content", "") or ""
+                parsed_answer, extraction_method = extract_model_answer(raw_response)
+                parse_success = parsed_answer is not None
+                usage = response_body.get("usage", {}) or {}
             
             record = {
                 "question_id": question_id,
