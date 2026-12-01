@@ -134,6 +134,7 @@ def run_transformers_backend(
     gen_params: Dict[str, Any],
     batch_size: int,
     quantization: str,
+    trust_remote_code: bool = False,
 ) -> None:
     """Run batched generation with Hugging Face transformers (+ optional 4-bit bitsandbytes)."""
     import torch
@@ -142,12 +143,18 @@ def run_transformers_backend(
 
     token = os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN") or None
 
-    tokenizer = AutoTokenizer.from_pretrained(repo_id, token=token)
+    tokenizer = AutoTokenizer.from_pretrained(
+        repo_id, token=token, trust_remote_code=trust_remote_code
+    )
     tokenizer.padding_side = "left"
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token = tokenizer.eos_token
 
-    model_kwargs: Dict[str, Any] = {"device_map": "auto", "token": token}
+    model_kwargs: Dict[str, Any] = {
+        "device_map": "auto",
+        "token": token,
+        "trust_remote_code": trust_remote_code,
+    }
     if quantization == "4bit":
         from transformers import BitsAndBytesConfig
 
@@ -234,11 +241,16 @@ def run_vllm_backend(
     gen_params: Dict[str, Any],
     batch_size: int,
     quantization: str,
+    trust_remote_code: bool = False,
 ) -> None:
     """Run high-throughput batched generation using vLLM."""
     from vllm import LLM, SamplingParams
 
-    llm_kwargs: Dict[str, Any] = {"model": repo_id, "dtype": "float16"}
+    llm_kwargs: Dict[str, Any] = {
+        "model": repo_id,
+        "dtype": "float16",
+        "trust_remote_code": trust_remote_code,
+    }
     if quantization == "4bit":
         llm_kwargs["quantization"] = "bitsandbytes"
         llm_kwargs["load_format"] = "bitsandbytes"
@@ -328,6 +340,11 @@ def main():
         default=None,
         help="Optional custom output JSONL path (only valid for single-model runs).",
     )
+    parser.add_argument(
+        "--trust-remote-code",
+        action="store_true",
+        help="Allow custom modeling code from Hugging Face repositories.",
+    )
     args = parser.parse_args()
 
     load_env()
@@ -363,10 +380,17 @@ def main():
             print("All requests already completed. Skipping.")
             continue
 
+        trust_remote_code = bool(entry.get("trust_remote_code", False)) or args.trust_remote_code
         if args.backend == "vllm":
-            run_vllm_backend(repo_id, pending, output_path, gen_params, args.batch_size, args.quantization)
+            run_vllm_backend(
+                repo_id, pending, output_path, gen_params, args.batch_size,
+                args.quantization, trust_remote_code=trust_remote_code,
+            )
         else:
-            run_transformers_backend(repo_id, pending, output_path, gen_params, args.batch_size, args.quantization)
+            run_transformers_backend(
+                repo_id, pending, output_path, gen_params, args.batch_size,
+                args.quantization, trust_remote_code=trust_remote_code,
+            )
 
         print(f"Finished {name} -> {output_path}")
 

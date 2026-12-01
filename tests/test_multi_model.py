@@ -44,6 +44,10 @@ class TestHFRunnerHelpers:
         assert len(single) == 1
         assert single[0]["repo_id"] == "Qwen/Qwen2.5-7B-Instruct"
 
+        phi = resolve_models(config, model_arg="phi4-mini", run_all=False)
+        assert phi[0]["repo_id"] == "microsoft/Phi-4-mini-instruct"
+        assert phi[0].get("trust_remote_code") is True
+
         custom = resolve_models(config, model_arg="some-org/Custom-Model-7B", run_all=False)
         assert custom[0]["name"] == "custom-model-7b"
         assert custom[0]["repo_id"] == "some-org/Custom-Model-7B"

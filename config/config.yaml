@@ -37,10 +37,11 @@ models:
     repo_id: google/gemma-2-9b-it
     family: Gemma 2 (Google)
     params: 9.2B
-  - name: phi-4
-    repo_id: microsoft/phi-4
+  - name: phi4-mini
+    repo_id: microsoft/Phi-4-mini-instruct
     family: Phi-4 (Microsoft)
-    params: 14.7B
+    params: 3.8B
+    trust_remote_code: true
   - name: ministral-8b
     repo_id: mistralai/Ministral-8B-Instruct-2410
     family: Ministral (Mistral AI)
