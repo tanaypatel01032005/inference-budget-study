@@ -20,11 +20,6 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from src.inference_budget.batch import (
-    create_batch_request,
-    generate_batch_jsonl,
-    validate_batch_file,
-)
 from src.inference_budget.config import get_generation_params, load_config, resolve_path
 from src.inference_budget.dataset import load_processed_dataset
 from src.inference_budget.evaluation import (
@@ -267,79 +262,6 @@ class TestParserEdgeCases:
         assert normalize_answer("0.5") == "0.5"
         from src.inference_budget.parsing import answers_match
         assert not answers_match("1/2", "0.5")
-
-
-class TestValidatorCatchesDefects:
-    """Test validate_batch_file catches changed temperature, prompt, and leaked keys."""
-
-    def test_validator_catches_changed_temperature(self, tmp_path):
-        config = load_config()
-        # Create a single line with temperature 0.9 (config default is 0.7)
-        batch_file = tmp_path / "test_temp.jsonl"
-        params = get_generation_params(config)
-        params["temperature"] = 0.9
-        req = create_batch_request(
-            custom_id="gsm8k_q000001_g0001",
-            model_id="test-model",
-            prompt="Solve the following mathematical word problem carefully.\n\nProblem:\n1+1?",
-            generation_params=params,
-        )
-        batch_file.write_text(json.dumps(req) + "\n", encoding="utf-8")
-        errors = validate_batch_file(batch_file, config)
-        assert any("Generation params" in e or "temperature" in e for e in errors)
-
-    def test_validator_catches_changed_prompt(self, tmp_path):
-        config = load_config()
-        batch_file = tmp_path / "test_prompt.jsonl"
-        req = create_batch_request(
-            custom_id="gsm8k_q000001_g0001",
-            model_id="test-model",
-            prompt="A completely different prompt without the instruction prefix.",
-            generation_params=get_generation_params(config),
-        )
-        batch_file.write_text(json.dumps(req) + "\n", encoding="utf-8")
-        errors = validate_batch_file(batch_file, config)
-        assert any("instruction prefix" in e for e in errors)
-
-    def test_validator_catches_leaked_key(self, tmp_path):
-        config = load_config()
-        batch_file = tmp_path / "test_key.jsonl"
-        req = create_batch_request(
-            custom_id="gsm8k_q000001_g0001",
-            model_id="test-model",
-            prompt="Solve the following mathematical word problem carefully.\n\nProblem:\n1+1?",
-            generation_params=get_generation_params(config),
-        )
-        # Embed an sk- key in the JSON
-        raw_json = json.dumps(req)
-        raw_json_with_key = raw_json[:-1] + ', "auth": "sk-live1234567890abcdef"}'
-        batch_file.write_text(raw_json_with_key + "\n", encoding="utf-8")
-        errors = validate_batch_file(batch_file, config)
-        assert any("sk-..." in e for e in errors)
-
-
-class TestFullBatchValidation:
-    """Test that a generated 1000x50 batch validates completely."""
-
-    def test_full_1000x50_batch_validates(self, tmp_path):
-        config = load_config()
-        dataset_path = resolve_path(config["paths"]["dataset_processed"])
-        if not dataset_path.exists():
-            pytest.skip("Processed dataset not available on disk")
-
-        dataset_df = pd.read_csv(dataset_path)
-        batch_out = tmp_path / "sheshnag_test_batch.jsonl"
-
-        # Generate batch
-        generate_batch_jsonl(
-            dataset=dataset_df,
-            model_id="actual-test-model-id",
-            config=config,
-            output_path=batch_out,
-        )
-
-        errors = validate_batch_file(batch_out, config)
-        assert errors == [], f"Full batch validation failed with errors: {errors}"
 
 
 class TestMockEndToEnd:

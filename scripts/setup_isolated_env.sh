@@ -32,3 +32,4 @@ echo "Verifying isolated environment..."
 "${VENV_PY}" -c "import sys, torch; print('Python:', sys.executable); print('CUDA available:', torch.cuda.is_available()); print('Device:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU only')"
 "${VENV_PY}" -m pytest -q
 echo "Isolated environment ready at ${VENV_DIR} (all caches under ${CACHE_ROOT})."
+

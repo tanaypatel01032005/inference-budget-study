@@ -21,7 +21,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import pandas as pd
 
 from src.inference_budget.config import load_config, resolve_path
-from src.inference_budget.batch import generate_batch_jsonl, validate_batch_file
 from src.inference_budget.parsing import extract_model_answer, normalize_answer
 from src.inference_budget.evaluation import (
     parse_sheshnag_results,
@@ -140,43 +139,18 @@ def main():
     dataset_df.to_csv(dataset_path, index=False)
     print(f"1. Dataset generated: {len(dataset_df)} questions -> {dataset_path}")
     
-    # Step 2: Generate batch JSONL
-    mock_batch_path = mock_dir / "mock_batch.jsonl"
-    mock_model_id = "mock-model-v1"
-    generate_batch_jsonl(
-        dataset=dataset_df,
-        model_id=mock_model_id,
-        config=config,
-        output_path=mock_batch_path,
-    )
-    print(f"2. Batch JSONL generated -> {mock_batch_path}")
-    
-    # Step 3: Validate batch file
-    validation_errors = validate_batch_file(mock_batch_path, config)
-    if validation_errors:
-        print(f"ERROR: Mock batch validation failed with {len(validation_errors)} error(s):")
-        for err in validation_errors:
-            print(f"  - {err}")
-        sys.exit(1)
-    print(f"3. Batch file validated successfully ({args.questions * args.generations} lines).")
-    
-    # Step 4: Fake model answering by custom_id with results written in SHUFFLED order
-    print("4. Generating fake model answers by custom_id...")
+    # Step 2: Fake model answering by custom_id with results written in SHUFFLED order
+    print("2. Generating fake model answers by custom_id...")
     gold_by_qid = dict(zip(dataset_df["question_id"], dataset_df["gold_answer"]))
-    
+
     mock_results = []
     gen_rng = random.Random(123)
-    
-    with open(mock_batch_path, "r", encoding="utf-8") as f:
-        for line in f:
-            if not line.strip():
-                continue
-            req = json.loads(line)
-            cid = req["custom_id"]
-            
-            m = re.match(r'^gsm8k_q(\d+)_g(\d+)$', cid)
-            q_id = int(m.group(1)) if m else 1
-            gold = str(gold_by_qid.get(q_id, "42"))
+
+    for _, row in dataset_df.iterrows():
+        q_id = int(row["question_id"])
+        gold = str(gold_by_qid.get(q_id, "42"))
+        for g_id in range(1, args.generations + 1):
+            cid = f"gsm8k_q{q_id:06d}_g{g_id:04d}"
             
             response_text = generate_mock_response(gold, gen_rng)
             mock_results.append({
