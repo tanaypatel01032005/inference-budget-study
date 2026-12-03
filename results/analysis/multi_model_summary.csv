@@ -1,0 +1,26 @@
+model,family,params,N,total,correct,incorrect,accuracy,ci_lower,ci_upper
+qwen25-7b,Qwen 2.5 (Alibaba),7.6B,1,200,181,19,0.905,0.865,0.945
+qwen25-7b,Qwen 2.5 (Alibaba),7.6B,3,200,188,12,0.94,0.905,0.97
+qwen25-7b,Qwen 2.5 (Alibaba),7.6B,5,200,192,8,0.96,0.93,0.985
+qwen25-7b,Qwen 2.5 (Alibaba),7.6B,10,200,192,8,0.96,0.93,0.985
+qwen25-7b,Qwen 2.5 (Alibaba),7.6B,20,200,192,8,0.96,0.93,0.985
+llama31-8b,Llama 3.1 (Meta),8.0B,1,200,173,27,0.865,0.815,0.91
+llama31-8b,Llama 3.1 (Meta),8.0B,3,200,185,15,0.925,0.885,0.96
+llama31-8b,Llama 3.1 (Meta),8.0B,5,200,187,13,0.935,0.9,0.965
+llama31-8b,Llama 3.1 (Meta),8.0B,10,200,188,12,0.94,0.905,0.97
+llama31-8b,Llama 3.1 (Meta),8.0B,20,200,191,9,0.955,0.925,0.98
+gemma2-9b,Gemma 2 (Google),9.2B,1,200,183,17,0.915,0.875,0.95
+gemma2-9b,Gemma 2 (Google),9.2B,3,200,186,14,0.93,0.89,0.965
+gemma2-9b,Gemma 2 (Google),9.2B,5,200,188,12,0.94,0.905,0.97
+gemma2-9b,Gemma 2 (Google),9.2B,10,200,187,13,0.935,0.9,0.965
+gemma2-9b,Gemma 2 (Google),9.2B,20,200,187,13,0.935,0.9,0.965
+phi4-mini,Phi-4 (Microsoft),3.8B,1,200,186,14,0.93,0.895,0.965
+phi4-mini,Phi-4 (Microsoft),3.8B,3,200,190,10,0.95,0.92,0.98
+phi4-mini,Phi-4 (Microsoft),3.8B,5,200,190,10,0.95,0.92,0.975
+phi4-mini,Phi-4 (Microsoft),3.8B,10,200,193,7,0.965,0.94,0.99
+phi4-mini,Phi-4 (Microsoft),3.8B,20,200,191,9,0.955,0.925,0.98
+ministral-8b,Ministral (Mistral AI),8.0B,1,200,100,100,0.5,0.43,0.57
+ministral-8b,Ministral (Mistral AI),8.0B,3,200,113,87,0.565,0.495,0.63
+ministral-8b,Ministral (Mistral AI),8.0B,5,200,130,70,0.65,0.585,0.715
+ministral-8b,Ministral (Mistral AI),8.0B,10,200,141,59,0.705,0.64,0.765
+ministral-8b,Ministral (Mistral AI),8.0B,20,200,154,46,0.77,0.71,0.825

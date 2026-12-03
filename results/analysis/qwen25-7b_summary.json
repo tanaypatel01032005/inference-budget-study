@@ -1,0 +1,101 @@
+{
+  "accuracy_by_n": {
+    "1": {
+      "N": 1,
+      "total": 200,
+      "correct": 181,
+      "incorrect": 19,
+      "accuracy": 0.905
+    },
+    "3": {
+      "N": 3,
+      "total": 200,
+      "correct": 188,
+      "incorrect": 12,
+      "accuracy": 0.94
+    },
+    "5": {
+      "N": 5,
+      "total": 200,
+      "correct": 192,
+      "incorrect": 8,
+      "accuracy": 0.96
+    },
+    "10": {
+      "N": 10,
+      "total": 200,
+      "correct": 192,
+      "incorrect": 8,
+      "accuracy": 0.96
+    },
+    "20": {
+      "N": 20,
+      "total": 200,
+      "correct": 192,
+      "incorrect": 8,
+      "accuracy": 0.96
+    }
+  },
+  "marginal_gains": [
+    {
+      "from_N": 1,
+      "to_N": 3,
+      "delta_accuracy": 0.03499999999999992,
+      "additional_generations": 2,
+      "accuracy_gain_per_generation": 0.01749999999999996
+    },
+    {
+      "from_N": 3,
+      "to_N": 5,
+      "delta_accuracy": 0.020000000000000018,
+      "additional_generations": 2,
+      "accuracy_gain_per_generation": 0.010000000000000009
+    },
+    {
+      "from_N": 5,
+      "to_N": 10,
+      "delta_accuracy": 0.0,
+      "additional_generations": 5,
+      "accuracy_gain_per_generation": 0.0
+    },
+    {
+      "from_N": 10,
+      "to_N": 20,
+      "delta_accuracy": 0.0,
+      "additional_generations": 10,
+      "accuracy_gain_per_generation": 0.0
+    }
+  ],
+  "confidence_intervals": {
+    "1": {
+      "accuracy": 0.905,
+      "ci_lower": 0.865,
+      "ci_upper": 0.945,
+      "confidence_level": 0.95
+    },
+    "3": {
+      "accuracy": 0.94,
+      "ci_lower": 0.905,
+      "ci_upper": 0.97,
+      "confidence_level": 0.95
+    },
+    "5": {
+      "accuracy": 0.96,
+      "ci_lower": 0.93,
+      "ci_upper": 0.985,
+      "confidence_level": 0.95
+    },
+    "10": {
+      "accuracy": 0.96,
+      "ci_lower": 0.93,
+      "ci_upper": 0.985,
+      "confidence_level": 0.95
+    },
+    "20": {
+      "accuracy": 0.96,
+      "ci_lower": 0.93,
+      "ci_upper": 0.985,
+      "confidence_level": 0.95
+    }
+  }
+}

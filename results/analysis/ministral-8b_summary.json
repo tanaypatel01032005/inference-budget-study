@@ -1,0 +1,101 @@
+{
+  "accuracy_by_n": {
+    "1": {
+      "N": 1,
+      "total": 200,
+      "correct": 100,
+      "incorrect": 100,
+      "accuracy": 0.5
+    },
+    "3": {
+      "N": 3,
+      "total": 200,
+      "correct": 113,
+      "incorrect": 87,
+      "accuracy": 0.565
+    },
+    "5": {
+      "N": 5,
+      "total": 200,
+      "correct": 130,
+      "incorrect": 70,
+      "accuracy": 0.65
+    },
+    "10": {
+      "N": 10,
+      "total": 200,
+      "correct": 141,
+      "incorrect": 59,
+      "accuracy": 0.705
+    },
+    "20": {
+      "N": 20,
+      "total": 200,
+      "correct": 154,
+      "incorrect": 46,
+      "accuracy": 0.77
+    }
+  },
+  "marginal_gains": [
+    {
+      "from_N": 1,
+      "to_N": 3,
+      "delta_accuracy": 0.06499999999999995,
+      "additional_generations": 2,
+      "accuracy_gain_per_generation": 0.03249999999999997
+    },
+    {
+      "from_N": 3,
+      "to_N": 5,
+      "delta_accuracy": 0.08500000000000008,
+      "additional_generations": 2,
+      "accuracy_gain_per_generation": 0.04250000000000004
+    },
+    {
+      "from_N": 5,
+      "to_N": 10,
+      "delta_accuracy": 0.05499999999999994,
+      "additional_generations": 5,
+      "accuracy_gain_per_generation": 0.010999999999999987
+    },
+    {
+      "from_N": 10,
+      "to_N": 20,
+      "delta_accuracy": 0.06500000000000006,
+      "additional_generations": 10,
+      "accuracy_gain_per_generation": 0.006500000000000006
+    }
+  ],
+  "confidence_intervals": {
+    "1": {
+      "accuracy": 0.5,
+      "ci_lower": 0.43,
+      "ci_upper": 0.57,
+      "confidence_level": 0.95
+    },
+    "3": {
+      "accuracy": 0.565,
+      "ci_lower": 0.495,
+      "ci_upper": 0.63,
+      "confidence_level": 0.95
+    },
+    "5": {
+      "accuracy": 0.65,
+      "ci_lower": 0.585,
+      "ci_upper": 0.715,
+      "confidence_level": 0.95
+    },
+    "10": {
+      "accuracy": 0.705,
+      "ci_lower": 0.64,
+      "ci_upper": 0.765,
+      "confidence_level": 0.95
+    },
+    "20": {
+      "accuracy": 0.77,
+      "ci_lower": 0.71,
+      "ci_upper": 0.825,
+      "confidence_level": 0.95
+    }
+  }
+}

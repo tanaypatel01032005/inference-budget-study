@@ -1,0 +1,262 @@
+{
+  "qwen25-7b": {
+    "repo_id": "Qwen/Qwen2.5-7B-Instruct",
+    "family": "Qwen 2.5 (Alibaba)",
+    "params": "7.6B",
+    "summary": [
+      {
+        "N": 1,
+        "total": 200,
+        "correct": 181,
+        "incorrect": 19,
+        "accuracy": 0.905,
+        "ci_lower": 0.865,
+        "ci_upper": 0.945
+      },
+      {
+        "N": 3,
+        "total": 200,
+        "correct": 188,
+        "incorrect": 12,
+        "accuracy": 0.94,
+        "ci_lower": 0.905,
+        "ci_upper": 0.97
+      },
+      {
+        "N": 5,
+        "total": 200,
+        "correct": 192,
+        "incorrect": 8,
+        "accuracy": 0.96,
+        "ci_lower": 0.93,
+        "ci_upper": 0.985
+      },
+      {
+        "N": 10,
+        "total": 200,
+        "correct": 192,
+        "incorrect": 8,
+        "accuracy": 0.96,
+        "ci_lower": 0.93,
+        "ci_upper": 0.985
+      },
+      {
+        "N": 20,
+        "total": 200,
+        "correct": 192,
+        "incorrect": 8,
+        "accuracy": 0.96,
+        "ci_lower": 0.93,
+        "ci_upper": 0.985
+      }
+    ]
+  },
+  "llama31-8b": {
+    "repo_id": "meta-llama/Llama-3.1-8B-Instruct",
+    "family": "Llama 3.1 (Meta)",
+    "params": "8.0B",
+    "summary": [
+      {
+        "N": 1,
+        "total": 200,
+        "correct": 173,
+        "incorrect": 27,
+        "accuracy": 0.865,
+        "ci_lower": 0.815,
+        "ci_upper": 0.91
+      },
+      {
+        "N": 3,
+        "total": 200,
+        "correct": 185,
+        "incorrect": 15,
+        "accuracy": 0.925,
+        "ci_lower": 0.885,
+        "ci_upper": 0.96
+      },
+      {
+        "N": 5,
+        "total": 200,
+        "correct": 187,
+        "incorrect": 13,
+        "accuracy": 0.935,
+        "ci_lower": 0.9,
+        "ci_upper": 0.965
+      },
+      {
+        "N": 10,
+        "total": 200,
+        "correct": 188,
+        "incorrect": 12,
+        "accuracy": 0.94,
+        "ci_lower": 0.905,
+        "ci_upper": 0.97
+      },
+      {
+        "N": 20,
+        "total": 200,
+        "correct": 191,
+        "incorrect": 9,
+        "accuracy": 0.955,
+        "ci_lower": 0.925,
+        "ci_upper": 0.98
+      }
+    ]
+  },
+  "gemma2-9b": {
+    "repo_id": "google/gemma-2-9b-it",
+    "family": "Gemma 2 (Google)",
+    "params": "9.2B",
+    "summary": [
+      {
+        "N": 1,
+        "total": 200,
+        "correct": 183,
+        "incorrect": 17,
+        "accuracy": 0.915,
+        "ci_lower": 0.875,
+        "ci_upper": 0.95
+      },
+      {
+        "N": 3,
+        "total": 200,
+        "correct": 186,
+        "incorrect": 14,
+        "accuracy": 0.93,
+        "ci_lower": 0.89,
+        "ci_upper": 0.965
+      },
+      {
+        "N": 5,
+        "total": 200,
+        "correct": 188,
+        "incorrect": 12,
+        "accuracy": 0.94,
+        "ci_lower": 0.905,
+        "ci_upper": 0.97
+      },
+      {
+        "N": 10,
+        "total": 200,
+        "correct": 187,
+        "incorrect": 13,
+        "accuracy": 0.935,
+        "ci_lower": 0.9,
+        "ci_upper": 0.965
+      },
+      {
+        "N": 20,
+        "total": 200,
+        "correct": 187,
+        "incorrect": 13,
+        "accuracy": 0.935,
+        "ci_lower": 0.9,
+        "ci_upper": 0.965
+      }
+    ]
+  },
+  "phi4-mini": {
+    "repo_id": "microsoft/Phi-4-mini-instruct",
+    "family": "Phi-4 (Microsoft)",
+    "params": "3.8B",
+    "summary": [
+      {
+        "N": 1,
+        "total": 200,
+        "correct": 186,
+        "incorrect": 14,
+        "accuracy": 0.93,
+        "ci_lower": 0.895,
+        "ci_upper": 0.965
+      },
+      {
+        "N": 3,
+        "total": 200,
+        "correct": 190,
+        "incorrect": 10,
+        "accuracy": 0.95,
+        "ci_lower": 0.92,
+        "ci_upper": 0.98
+      },
+      {
+        "N": 5,
+        "total": 200,
+        "correct": 190,
+        "incorrect": 10,
+        "accuracy": 0.95,
+        "ci_lower": 0.92,
+        "ci_upper": 0.975
+      },
+      {
+        "N": 10,
+        "total": 200,
+        "correct": 193,
+        "incorrect": 7,
+        "accuracy": 0.965,
+        "ci_lower": 0.94,
+        "ci_upper": 0.99
+      },
+      {
+        "N": 20,
+        "total": 200,
+        "correct": 191,
+        "incorrect": 9,
+        "accuracy": 0.955,
+        "ci_lower": 0.925,
+        "ci_upper": 0.98
+      }
+    ]
+  },
+  "ministral-8b": {
+    "repo_id": "mistralai/Ministral-8B-Instruct-2410",
+    "family": "Ministral (Mistral AI)",
+    "params": "8.0B",
+    "summary": [
+      {
+        "N": 1,
+        "total": 200,
+        "correct": 100,
+        "incorrect": 100,
+        "accuracy": 0.5,
+        "ci_lower": 0.43,
+        "ci_upper": 0.57
+      },
+      {
+        "N": 3,
+        "total": 200,
+        "correct": 113,
+        "incorrect": 87,
+        "accuracy": 0.565,
+        "ci_lower": 0.495,
+        "ci_upper": 0.63
+      },
+      {
+        "N": 5,
+        "total": 200,
+        "correct": 130,
+        "incorrect": 70,
+        "accuracy": 0.65,
+        "ci_lower": 0.585,
+        "ci_upper": 0.715
+      },
+      {
+        "N": 10,
+        "total": 200,
+        "correct": 141,
+        "incorrect": 59,
+        "accuracy": 0.705,
+        "ci_lower": 0.64,
+        "ci_upper": 0.765
+      },
+      {
+        "N": 20,
+        "total": 200,
+        "correct": 154,
+        "incorrect": 46,
+        "accuracy": 0.77,
+        "ci_lower": 0.71,
+        "ci_upper": 0.825
+      }
+    ]
+  }
+}
