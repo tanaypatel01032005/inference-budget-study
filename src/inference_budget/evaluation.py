@@ -229,110 +229,196 @@ def run_evaluation(
     dataset_df: pd.DataFrame,
     config: Optional[Dict] = None,
     allow_incomplete: bool = False,
+    n_orderings: Optional[int] = None,
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Run the full evaluation across all inference budgets.
-    
+
     For each question:
-    1. Retrieve its generations
-    2. Sort by generation_id BEFORE the seeded shuffle, so results don't depend on file order
-    3. Deterministically shuffle them using seed (shuffle_seed + question_id)
-    4. For each N in inference_budgets:
-        - Select first N answers
-        - Perform majority vote
-        - Compare to gold answer
-    
+    1. Retrieve its generations and sort by generation_id BEFORE seeded shuffling,
+       so results never depend on raw JSONL file order.
+    2. Evaluate across ``n_orderings`` independent permutations (default from
+       ``config['experiment']['n_orderings']``, or ``1`` if unset). When
+       ``n_orderings > 1``, ``N=1`` uses exact expectation over all generations
+       and ``N > 1`` averages correctness and vote counts across ``n_orderings``
+       permutations, plus exact per-question token usage at each budget N.
+
     Args:
         generations_df: DataFrame with parsed generations.
         dataset_df: DataFrame with questions and gold answers.
         config: Configuration dictionary.
         allow_incomplete: If True, warn instead of raising error on incomplete results,
             and keep the full denominator (count missing questions as incorrect).
-    
+        n_orderings: Optional override for number of permutations per question.
+
     Returns:
         Tuple of (wide_results_df, long_results_df).
     """
     if config is None:
         config = load_config()
-    
+
     check_result_integrity(
         generations_df, dataset_df, config, allow_incomplete=allow_incomplete
     )
-    
+
     budgets = config["experiment"]["inference_budgets"]
     shuffle_seed = config["experiment"]["shuffle_seed"]
-    
+    effective_orderings = int(
+        n_orderings if n_orderings is not None else config["experiment"].get("n_orderings", 1)
+    )
+    if effective_orderings < 1:
+        raise ValueError(f"n_orderings must be >= 1, got {effective_orderings}")
+
     wide_records = []
     long_records = []
-    
+
+    def _num_series(df: pd.DataFrame, col: str) -> List[float]:
+        if col not in df.columns or len(df) == 0:
+            return [0.0] * len(df)
+        vals = pd.to_numeric(df[col], errors="coerce").fillna(0.0).tolist()
+        return [float(v) for v in vals]
+
     for _, q_row in dataset_df.iterrows():
         q_id = int(q_row["question_id"])
         gold = normalize_answer(str(q_row["gold_answer"]))
-        
-        # Get this question's generations
+
         q_gens = generations_df[
             generations_df["question_id"] == q_id
-        ].copy()
-        
-        # Sort a question's generations by generation_id BEFORE the seeded shuffle,
-        # so results don't depend on results-file order
-        q_gens = q_gens.sort_values("generation_id").reset_index(drop=True)
-        
-        # Deterministically shuffle generations
-        rng = random.Random(shuffle_seed + q_id)
-        gen_indices = list(range(len(q_gens)))
-        rng.shuffle(gen_indices)
-        q_gens = q_gens.iloc[gen_indices].reset_index(drop=True)
-        
-        # Get all answers in shuffled order
-        all_answers = q_gens["parsed_answer"].tolist() if len(q_gens) > 0 else []
-        
-        wide_record = {
+        ].sort_values("generation_id").reset_index(drop=True)
+
+        m_gens = len(q_gens)
+        wide_record: Dict[str, Any] = {
             "question_id": q_id,
             "gold_answer": gold,
         }
-        
+
+        if m_gens == 0:
+            for n in budgets:
+                wide_record[f"answer_N{n}"] = None
+                wide_record[f"correct_N{n}"] = False if effective_orderings == 1 else 0.0
+                wide_record[f"valid_gens_N{n}"] = 0
+                wide_record[f"votes_N{n}"] = 0
+                long_records.append({
+                    "question_id": q_id,
+                    "N": n,
+                    "predicted_answer": None,
+                    "gold_answer": gold,
+                    "correct": False if effective_orderings == 1 else 0.0,
+                    "valid_generations": 0,
+                    "total_votes": 0,
+                    "unparseable": n,
+                    "mean_prompt_tokens": 0.0,
+                    "mean_completion_tokens": 0.0,
+                    "mean_total_tokens": 0.0,
+                })
+            wide_records.append(wide_record)
+            continue
+
+        answers_base = q_gens["parsed_answer"].tolist()
+        prompt_toks = _num_series(q_gens, "prompt_tokens")
+        comp_toks = _num_series(q_gens, "completion_tokens")
+        if "total_tokens" in q_gens.columns:
+            total_toks = _num_series(q_gens, "total_tokens")
+        else:
+            total_toks = [p + c for p, c in zip(prompt_toks, comp_toks)]
+
+        mean_prompt_per_gen = sum(prompt_toks) / m_gens
+        mean_comp_per_gen = sum(comp_toks) / m_gens
+        mean_total_per_gen = sum(total_toks) / m_gens
+
+        rng = random.Random(shuffle_seed + q_id)
+        base_indices = list(range(m_gens))
+
+        # Generate deterministic permutations; perm_0 sets the representative predicted_answer.
+        permutations: List[List[int]] = []
+        for _ in range(effective_orderings):
+            perm = list(base_indices)
+            rng.shuffle(perm)
+            permutations.append(perm)
+
+        first_perm = permutations[0]
+        first_answers = [answers_base[i] for i in first_perm]
+
         for n in budgets:
-            if len(all_answers) > 0:
-                predicted, vote_count, valid_count, vote_dist = evaluate_at_n(
-                    all_answers, n
-                )
-                correct = answers_match(predicted, gold)
+            eff_n = min(n, m_gens)
+            rep_pred, rep_votes, rep_valid, _ = evaluate_at_n(first_answers, n)
+
+            if effective_orderings == 1:
+                prefix = first_perm[:eff_n]
+                correct_val: Any = bool(answers_match(rep_pred, gold))
+                valid_val: Any = rep_valid
+                votes_val: Any = rep_votes
+                avg_prompt = float(sum(prompt_toks[i] for i in prefix))
+                avg_comp = float(sum(comp_toks[i] for i in prefix))
+                avg_total = float(sum(total_toks[i] for i in prefix))
+            elif n == 1:
+                # Exact pass@1 expectation across all m_gens completions (order-free).
+                correct_val = sum(
+                    1.0 for a in answers_base if answers_match(a, gold)
+                ) / m_gens
+                valid_val = sum(1.0 for a in answers_base if a is not None) / m_gens
+                votes_val = valid_val
+                avg_prompt = mean_prompt_per_gen
+                avg_comp = mean_comp_per_gen
+                avg_total = mean_total_per_gen
             else:
-                predicted = None
-                vote_count = 0
-                valid_count = 0
-                correct = False
-            
-            wide_record[f"answer_N{n}"] = predicted
-            wide_record[f"correct_N{n}"] = correct
-            wide_record[f"valid_gens_N{n}"] = valid_count
-            wide_record[f"votes_N{n}"] = vote_count
-            
+                correct_sum = 0.0
+                valid_sum = 0.0
+                votes_sum = 0.0
+                prompt_sum = 0.0
+                comp_sum = 0.0
+                total_sum = 0.0
+                for perm in permutations:
+                    perm_answers = [answers_base[i] for i in perm]
+                    pred, v_cnt, v_valid, _ = evaluate_at_n(perm_answers, n)
+                    if answers_match(pred, gold):
+                        correct_sum += 1.0
+                    valid_sum += v_valid
+                    votes_sum += v_cnt
+                    prefix = perm[:eff_n]
+                    prompt_sum += sum(prompt_toks[i] for i in prefix)
+                    comp_sum += sum(comp_toks[i] for i in prefix)
+                    total_sum += sum(total_toks[i] for i in prefix)
+
+                correct_val = correct_sum / effective_orderings
+                valid_val = valid_sum / effective_orderings
+                votes_val = votes_sum / effective_orderings
+                avg_prompt = prompt_sum / effective_orderings
+                avg_comp = comp_sum / effective_orderings
+                avg_total = total_sum / effective_orderings
+
+            wide_record[f"answer_N{n}"] = rep_pred
+            wide_record[f"correct_N{n}"] = correct_val
+            wide_record[f"valid_gens_N{n}"] = valid_val
+            wide_record[f"votes_N{n}"] = votes_val
+
             long_records.append({
                 "question_id": q_id,
                 "N": n,
-                "predicted_answer": predicted,
+                "predicted_answer": rep_pred,
                 "gold_answer": gold,
-                "correct": correct,
-                "valid_generations": valid_count,
-                "total_votes": vote_count,
-                "unparseable": n - valid_count,
+                "correct": correct_val,
+                "valid_generations": valid_val,
+                "total_votes": votes_val,
+                "unparseable": n - valid_val,
+                "mean_prompt_tokens": avg_prompt,
+                "mean_completion_tokens": avg_comp,
+                "mean_total_tokens": avg_total,
             })
-        
+
         wide_records.append(wide_record)
-    
+
     wide_df = pd.DataFrame(wide_records)
     long_df = pd.DataFrame(long_records)
-    
+
     return wide_df, long_df
 
 
 def compute_accuracy(long_df: pd.DataFrame) -> pd.DataFrame:
     """Compute accuracy for each inference budget N.
-    
+
     Args:
         long_df: Long-form evaluation results.
-    
+
     Returns:
         DataFrame with accuracy per N.
     """
@@ -340,8 +426,26 @@ def compute_accuracy(long_df: pd.DataFrame) -> pd.DataFrame:
         total=("correct", "count"),
         correct=("correct", "sum"),
     ).reset_index()
-    
+
     summary["accuracy"] = summary["correct"] / summary["total"]
     summary["incorrect"] = summary["total"] - summary["correct"]
-    
+
     return summary[["N", "total", "correct", "incorrect", "accuracy"]]
+
+
+def compute_token_summary(long_df: pd.DataFrame) -> pd.DataFrame:
+    """Compute mean prompt, completion, and total tokens per question at each N."""
+    required = {"mean_prompt_tokens", "mean_completion_tokens", "mean_total_tokens"}
+    if not required.issubset(long_df.columns):
+        return pd.DataFrame(columns=[
+            "N", "mean_prompt_tokens", "mean_completion_tokens", "mean_total_tokens"
+        ])
+
+    return (
+        long_df.groupby("N", as_index=False)[
+            ["mean_prompt_tokens", "mean_completion_tokens", "mean_total_tokens"]
+        ]
+        .mean()
+        .sort_values("N")
+        .reset_index(drop=True)
+    )

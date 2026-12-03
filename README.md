@@ -11,36 +11,43 @@ When solving multi-step math problems, an LLM can sample **1 answer** ($N=1$) or
 1. **How much accuracy does majority voting actually recover** as the generation budget $N$ grows?
 2. **At what budget $N$ does extra compute hit diminishing returns** across different model families and baseline skill levels?
 
-To answer this fairly without confounding variables, all **5 models** (`phi4-mini` 3.8B, `qwen25-7b` 7.6B, `gemma2-9b` 9.2B, `llama31-8b` 8.0B, and `ministral-8b` 8.0B) are evaluated on the exact same frozen **200-question GSM8K** test sample using an identical prompt template, identical sampling hyperparameters, nested generation pools, deterministic tie-breaking, and 10,000-sample bootstrap confidence intervals (**20,000 completions total**).
+To answer this fairly without confounding variables, all **5 models** (`qwen25-7b` 7.6B, `phi4-mini` 3.8B, `gemma2-9b` 9.2B, `llama31-8b` 8.0B, and `mistral-7b` 7.2B) are evaluated on the exact same frozen **200-question GSM8K** test sample using an identical prompt template, identical sampling hyperparameters, expectation/averaging over **200 completion orderings** per question, deterministic tie-breaking, and paired statistical tests (**20,000 completions total**).
 
 ---
 
 ## Key Results (200 Questions × 20 Generations × 5 Models = 20,000 Completions)
 
-| Model | Family | Params | Parse Rate | $N=1$ | $N=3$ | $N=5$ | $N=10$ | $N=20$ | Total Gain ($N=1 \to 20$) |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `phi4-mini` | Phi-4 (Microsoft) | 3.8B | 99.9% | **93.00%** | **95.00%** | 95.00% | **96.50%** | 95.50% | +2.50 pp |
-| `qwen25-7b` | Qwen 2.5 (Alibaba) | 7.6B | 100.0% | 90.50% | 94.00% | **96.00%** | 96.00% | **96.00%** | +5.50 pp |
-| `gemma2-9b` | Gemma 2 (Google) | 9.2B | 99.9% | 91.50% | 93.00% | 94.00% | 93.50% | 93.50% | +2.00 pp |
-| `llama31-8b` | Llama 3.1 (Meta) | 8.0B | 98.3% | 86.50% | 92.50% | 93.50% | 94.00% | 95.50% | +9.00 pp |
-| `ministral-8b` | Ministral (Mistral AI) | 8.0B | 99.9% | 50.00% | 56.50% | 65.00% | 70.50% | **77.00%** | **+27.00 pp** |
+All accuracies below are **exact expectations at $N=1$** (mean correctness across all 20 generations per question) and **averaged across 200 permutations** per question for $N \in \{3, 5, 10, 20\}$:
+
+| Model | Family | Params | Parse Rate | $N=1$ | $N=3$ | $N=5$ | $N=10$ | $N=20$ | Gain ($1 \to 20$) & Paired $p$ | Mean Tokens ($N=20$) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `qwen25-7b` | Qwen 2.5 (Alibaba) | 7.6B | 100.0% | **93.72%** | **95.25%** | **95.82%** | **96.18%** | **96.26%** | +2.53 pp ($p=0.0001$) | 8,515 |
+| `phi4-mini` | Phi-4 (Microsoft) | 3.8B | 99.9% | 91.38% | 94.14% | 95.29% | 95.87% | 95.50% | +4.12 pp ($p=0.0001$) | 6,507 |
+| `llama31-8b` | Llama 3.1 (Meta) | 8.0B | 98.3% | 86.75% | 91.09% | 93.21% | 94.71% | 95.50% | +8.75 pp ($p=0.0001$) | 6,899 |
+| `gemma2-9b` | Gemma 2 (Google) | 9.2B | 99.9% | 92.37% | 93.20% | 93.48% | 93.46% | 93.50% | +1.13 pp ($p=0.0522$) | 5,751 |
+| `mistral-7b` | Mistral (Mistral AI) | 7.2B | 99.9% | 51.22% | 58.75% | 66.67% | 73.34% | **77.20%** | **+25.97 pp** ($p=0.0001$) | 7,824 |
 
 ### Main Takeaways
-1. **Diminishing returns depend on baseline accuracy:**
-   - **Strong models (>90% at $N=1$)** (`phi4-mini`, `qwen25-7b`, `gemma2-9b`) saturate by **$N=5$–$10$** (~94%–96.5%). Spending 2×–4× more compute past $N=5$ yields ~0% additional accuracy.
-   - **Mid-baseline models (`llama31-8b` at 86.5%)** gain **+9.00 pp** by $N=20$ (**95.50%**), catching `phi4-mini` (`95.50%`) and surpassing `gemma2-9b` (`93.50%`).
-   - **Lower-baseline models (`ministral-8b` at 50.0%)** gain **+27.00 pp** by $N=20$ (**77.00%**) and are still climbing steeply.
-2. **Pretraining quality outweighs raw parameter count:** `phi4-mini` (3.8B) outperforms `gemma2-9b` (9.2B) and `ministral-8b` (8.0B) across every budget $N$.
+1. **`qwen25-7b` leads across all budgets (reversing single-ordering variance):** Averaging over 200 orderings shows `qwen25-7b` (`93.72% -> 96.26%`) consistently leads every budget $N$. A single-permutation estimate (`seed=42`) previously showed `phi4-mini` ahead at $N=1$ (`93.0%` vs `90.5%`), which was an artifact of one permutation draw rather than a real baseline advantage (`91.38%` vs `93.72%`, paired $p=0.0582$).
+2. **Paired tests pinpoint exact saturation thresholds:**
+   - **`gemma2-9b` saturates first (by $N=3$):** Gains are significant from `1->3` (`+0.83 pp`, $p=0.0002$), then flatten at `3->5` (`+0.28 pp`, $p=0.0975$), `5->10` (`-0.02 pp`, $p=0.8763$), and `10->20` (`+0.04 pp`, $p=0.8978$).
+   - **`qwen25-7b`, `phi4-mini`, and `llama31-8b` saturate by $N=10$:** All three show statistically significant paired gains at `5->10` (`+0.36 pp`, $p=0.0112$; `+0.57 pp`, $p=0.0136$; `+1.50 pp`, $p=0.0001$), then plateau from `10->20` (`+0.08 pp`, $p=0.4104$; `-0.36 pp`, $p=0.2078$; `+0.79 pp`, $p=0.1153$).
+   - **`mistral-7b` remains unsaturated at $N=20$:** Every budget step yields a highly significant gain, including `10->20` (`+3.86 pp`, $p=0.0003$), climbing **+25.97 pp** overall.
+3. **Majority voting erases `llama31-8b`'s baseline gap, and 3.8B `phi4-mini` matches 7B–9B peers:** At $N=1$, `llama31-8b` significantly trails the top 3 models by `-4.62` to `-6.98 pp` ($p \le 0.0003$). By $N=20$ (`95.50%`), pairwise differences among `qwen25-7b`, `phi4-mini`, `llama31-8b`, and `gemma2-9b` are all statistically non-significant ($p \ge 0.1476$). Notably, `phi4-mini` (3.8B) reaches statistical parity with 7.6B–9.2B models at less than half the parameter count.
+4. **Token compute cost highlights verbosity trade-offs:** Because `qwen25-7b` (`426` tok/gen) is ~1.5× more verbose than `gemma2-9b` (`288` tok/gen), cost-per-accuracy shifts horizontally: `qwen25-7b` at $N=3$ (`1,277` tok/Q, `95.25%`) and `phi4-mini` at $N=5$ (`1,627` tok/Q, `95.29%`) match `llama31-8b` at $N=20$ (`6,899` tok/Q, `95.50%`) using **4.2×–5.4× fewer tokens**.
 
 ### Visual Results
 
 #### 1. Accuracy Scaling Curve Across All 5 Models (Line Chart)
 ![Inference-Time Scaling Across Model Families](results/analysis/figures/multi_model_comparison.png)
 
-#### 2. Marginal Accuracy Gain Across Models by Budget Transition (Grouped Bar Chart)
+#### 2. Accuracy vs. Total Token Compute Budget
+![Accuracy vs. Token Compute Budget Across Model Families](results/analysis/figures/multi_model_accuracy_vs_tokens.png)
+
+#### 3. Marginal Accuracy Gain Across Models by Budget Transition (Grouped Bar Chart)
 ![Marginal Accuracy Gain Across Models by Budget Transition](results/analysis/figures/multi_model_marginal_gain.png)
 
-Full data tables and individual model figures are stored in `results/analysis/` (`multi_model_summary.csv`, `multi_model_summary.json`) and [reports/results_summary.md](reports/results_summary.md).
+Full data tables, paired marginal gains, pairwise between-model tests, and individual model figures are stored in `results/analysis/` (`multi_model_summary.csv`, `multi_model_marginal_gains.csv`, `multi_model_paired_tests.csv`, `multi_model_summary.json`) and [reports/results_summary.md](reports/results_summary.md).
 
 ---
 
@@ -51,11 +58,11 @@ Full data tables and individual model figures are stored in `results/analysis/` 
 | **Benchmark** | GSM8K (`main`, `test` split) | Grade-school math word problems |
 | **Sample Size** | `200` questions | Sampled without replacement (`random_seed: 42`) |
 | **Generations / Question** | `20` independent completions | `4,000` completions per model (`20,000` total) |
-| **Evaluated Budgets ($N$)** | `[1, 3, 5, 10, 20]` | Derived from a single shuffled pool (`shuffle_seed: 42 + question_id`) |
+| **Evaluated Budgets ($N$)** | `[1, 3, 5, 10, 20]` | Exact $N=1$ mean; averaged across `200` permutations (`seed: 42 + question_id`) |
 | **Sampling Settings** | `temperature: 0.7`, `top_p: 1.0`, `max_tokens: 1024` | Identical across all 5 models |
 | **Prompt Template** | [prompts/math_reasoning.txt](prompts/math_reasoning.txt) | Zero-shot step-by-step reasoning ending with `FINAL_ANSWER: <answer>` |
 | **Aggregation** | Plurality / majority voting | Deterministic earliest-occurrence tie-breaker |
-| **Uncertainty** | 95% bootstrap confidence intervals | `10,000` question-level resamples (`bootstrap_seed: 42`) |
+| **Statistical Inference** | Paired bootstrap CIs & permutation tests | `10,000` question-aligned resamples & sign-flip permutations (`seed: 42`) |
 
 ### Models Evaluated (5 Distinct Families)
 
@@ -65,7 +72,9 @@ Full data tables and individual model figures are stored in `results/analysis/` 
 | `llama31-8b` | `meta-llama/Llama-3.1-8B-Instruct` | `llama3.1:8b` | Llama 3.1 (Meta) | 8.0B |
 | `gemma2-9b` | `google/gemma-2-9b-it` | `gemma2:9b` | Gemma 2 (Google) | 9.2B |
 | `phi4-mini` | `microsoft/Phi-4-mini-instruct` | `phi4-mini` | Phi-4 (Microsoft) | 3.8B |
-| `ministral-8b` | `mistralai/Ministral-8B-Instruct-2410` | `ministral-3:8b` | Ministral (Mistral AI) | 8.0B |
+| `mistral-7b` | `mistralai/Mistral-7B-Instruct-v0.3` | `mistral` | Mistral (Mistral AI) | 7.2B |
+
+> **Provenance note:** Raw JSONL response metadata verified that all 4,000 completions in the Mistral run recorded `"model": "mistral"` (Ollama `mistral:latest` / Mistral-7B-Instruct-v0.3, 7.2B), so the earlier `ministral-8b` (`ministral-3:8b`) label was corrected to `mistral-7b`. In `qwen25-7b_results.jsonl`, questions `1–5` (`100` completions) recorded `"Qwen/Qwen2.5-7B-Instruct"` while questions `6–200` (`3,900` completions) recorded `"qwen2.5:7b"`.
 
 ---
 
@@ -82,10 +91,10 @@ results/raw/<model>_results.jsonl (4,000 completions/model)
   │  (answer extraction, normalization, integrity checks)
   ▼
 results/parsed/<model>_generations.csv
-  │  (seeded shuffle seed=42+q_id, majority vote at N=1,3,5,10,20)
+  │  (200 seeded permutations, exact N=1 expectation, majority vote & tokens at N=1,3,5,10,20)
   ▼
 results/final/<model>_evaluation.csv & _evaluation_long.csv
-  │  (10,000x bootstrap CIs, marginal gains, comparison figures)
+  │  (10,000x bootstrap CIs, paired tests, token efficiency, comparison figures)
   ▼
 results/analysis/ & reports/results_summary.md
 ```
@@ -146,19 +155,19 @@ python scripts/download_dataset.py --force
    ollama pull qwen2.5:7b
    ollama pull phi4-mini
    ollama pull llama3.1:8b
-   ollama pull ministral-3:8b
+   ollama pull mistral
    ollama pull gemma2:9b
 
    python scripts/run_ollama.py --model qwen25-7b --workers 4
    python scripts/run_ollama.py --model phi4-mini --workers 4
    python scripts/run_ollama.py --model llama31-8b --workers 4
-   python scripts/run_ollama.py --model ministral-8b --workers 4
+   python scripts/run_ollama.py --model mistral-7b --workers 4
    python scripts/run_ollama.py --model gemma2-9b --workers 1
    ```
 
 #### Option B — Direct Hugging Face (`transformers` 4-bit or `vllm`)
 
-Set `HF_TOKEN=hf_...` in `.env` (for gated models `llama31-8b`, `gemma2-9b`, `ministral-8b`), then run:
+Set `HF_TOKEN=hf_...` in `.env` (for gated models `llama31-8b`, `gemma2-9b`), then run:
 ```powershell
 python scripts/run_hf_local.py --all --batch-size 8 --quantization 4bit
 # Or with vLLM on Linux/Colab:
@@ -208,7 +217,7 @@ inference-budget-study/
 │   ├── evaluate.py                    # Single or multi-model evaluation CLI
 │   ├── analyze.py                     # Single or multi-model CI & plotting CLI
 │   └── run_mock.py                    # Offline pipeline smoke simulator
-├── tests/                             # Unit & integration test suite (83 tests)
+├── tests/                             # Unit & integration test suite (85 tests)
 ├── results/
 │   ├── raw/                           # Raw JSONL completions per model
 │   ├── parsed/                        # Parsed answers per model

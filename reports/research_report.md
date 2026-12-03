@@ -2,7 +2,7 @@
 
 ## Abstract
 
-This study investigates how increasing inference-time computation—measured by the number of independent sampled generations $N$—improves mathematical reasoning accuracy under majority voting, and at what budget additional sampling hits diminishing returns. Using a frozen sample of 200 multi-step grade-school math word problems from the GSM8K `test` split (`seed=42`), we generate 20 independent completions per question across **five distinct open-weight model families** (`phi4-mini`, `qwen25-7b`, `gemma2-9b`, `llama31-8b`, and `ministral-8b`, totaling 20,000 completions) and evaluate exact-match accuracy across budgets $N \in \{1, 3, 5, 10, 20\}$. Our findings show that the onset of diminishing returns is strongly governed by a model's $N=1$ baseline accuracy: high-baseline models (>90% at $N=1$) saturate rapidly around $N=5$, mid-baseline `llama31-8b` (86.5%) uses $N=20$ compute to close the gap to 95.5%, and lower-baseline `ministral-8b` (50.0%) gains +27.0 percentage points by $N=20$ without saturating.
+This study investigates how increasing inference-time computation—measured by both the number of independent sampled generations ($N$) and total generated tokens—improves mathematical reasoning accuracy under majority voting, and at what budget additional sampling hits diminishing returns. Using a frozen sample of 200 multi-step grade-school math word problems from the GSM8K `test` split (`seed=42`), we generate 20 independent completions per question across **five distinct open-weight model families** (`qwen25-7b`, `phi4-mini`, `gemma2-9b`, `llama31-8b`, and `mistral-7b`, totaling 20,000 completions), average outcomes over **200 completion orderings** (exact $N=1$ expectation), and apply **question-aligned paired bootstrap and permutation tests** across budgets $N \in \{1, 3, 5, 10, 20\}$. Removing single-ordering variance alters the baseline conclusions: `qwen25-7b` leads at every budget (`93.72%` at $N=1$ to `96.26%` at $N=20$), `gemma2-9b` (`92.37%`) saturates earliest by $N=3$, `qwen25-7b`, `phi4-mini` (`91.38% -> 95.50%`), and `llama31-8b` (`86.75% -> 95.50%`) obtain statistically significant gains through $N=10$ before plateauing at $N=20$, and `mistral-7b` (`51.22% -> 77.20%`) climbs +25.97 pp without saturating. By $N=20$, pairwise differences among the top four models are statistically indistinguishable ($p \ge 0.1476$).
 
 ---
 
@@ -38,11 +38,13 @@ Five instruction-tuned open-weight models spanning five independent model famili
 
 | Model Key | Family | Params | Reference Model | Parse Success (out of 4,000) |
 |---|---|---:|---|---:|
-| `phi4-mini` | Phi-4 (Microsoft) | 3.8B | `microsoft/Phi-4-mini-instruct` (`phi4-mini`) | 3,997 (99.9%) |
 | `qwen25-7b` | Qwen 2.5 (Alibaba) | 7.6B | `Qwen/Qwen2.5-7B-Instruct` (`qwen2.5:7b`) | 3,999 (100.0%) |
+| `phi4-mini` | Phi-4 (Microsoft) | 3.8B | `microsoft/Phi-4-mini-instruct` (`phi4-mini`) | 3,997 (99.9%) |
 | `gemma2-9b` | Gemma 2 (Google) | 9.2B | `google/gemma-2-9b-it` (`gemma2:9b`) | 3,996 (99.9%) |
 | `llama31-8b` | Llama 3.1 (Meta) | 8.0B | `meta-llama/Llama-3.1-8B-Instruct` (`llama3.1:8b`) | 3,932 (98.3%) |
-| `ministral-8b` | Ministral (Mistral AI) | 8.0B | `mistralai/Ministral-8B-Instruct-2410` (`ministral-3:8b`) | 3,996 (99.9%) |
+| `mistral-7b` | Mistral (Mistral AI) | 7.2B | `mistralai/Mistral-7B-Instruct-v0.3` (`mistral`) | 3,996 (99.9%) |
+
+*Model verification note:* Inspecting raw JSONL response metadata confirmed all 4,000 completions in the Mistral run recorded `"model": "mistral"` (Ollama `mistral:latest` / Mistral-7B-Instruct-v0.3, 7.2B) rather than `Ministral-8B-Instruct-2410`; the label was corrected to `mistral-7b` throughout. In `qwen25-7b_results.jsonl`, questions 1–5 (`100` completions) recorded `"Qwen/Qwen2.5-7B-Instruct"` while questions 6–200 (`3,900` completions) recorded `"qwen2.5:7b"`.
 
 ### 4.3 Prompt Design
 
@@ -74,67 +76,81 @@ No few-shot examples, hints, or budget-dependent instructions are included.
 ### 4.5 Evaluation & Voting Protocol
 
 1. Raw completions (`results/raw/<model>_results.jsonl`) are parsed using a deterministic multi-method extractor (`FINAL_ANSWER:`, `FINAL ANSWER:`, `####`, `\boxed{}`) and normalized mathematically.
-2. Each question's 20 completions are sorted by `generation_id` and deterministically shuffled using seed `42 + question_id`.
-3. For each budget $N \in \{1, 3, 5, 10, 20\}$, the first $N$ completions are aggregated via plurality voting (deterministic earliest-occurrence tie-breaker).
+2. Each question's 20 completions are sorted by `generation_id` and shuffled across `200` permutations seeded from `42 + question_id`.
+3. For $N=1$, exact expectation over all 20 completions is computed; for $N \in \{3, 5, 10, 20\}$, plurality voting (deterministic earliest-occurrence tie-breaker) and cumulative token usage (`prompt_tokens + completion_tokens`) are averaged across the 200 permutations.
 4. Unparseable generations are excluded from candidate tallies while preserving the full 200-question denominator.
 
 ---
 
 ## 5. Metrics
 
-- **Exact-Answer Accuracy**:
-  $$\text{Accuracy}(N) = \frac{1}{200} \sum_{i=1}^{200} \mathbb{I}(\hat{y}_{i, N} = y_i^*)$$
+- **Ordering-Averaged Exact-Answer Accuracy**:
+  $$\text{Accuracy}(N) = \frac{1}{200} \sum_{i=1}^{200} \bar{s}_{i, N}$$
 - **Marginal Accuracy Gain**:
   $$\Delta(N_k) = \text{Accuracy}(N_k) - \text{Accuracy}(N_{k-1})$$
-- **Gain per Additional Generation**:
-  $$\text{Efficiency} = \frac{\Delta(N_k)}{N_k - N_{k-1}}$$
-- **Confidence Intervals**: 95% non-parametric bootstrap intervals over 10,000 question-level resamples (`bootstrap_seed: 42`).
+- **Gain per Additional Generation & Token Cost**:
+  $$\text{Efficiency} = \frac{\Delta(N_k)}{N_k - N_{k-1}}, \qquad \text{Mean Tokens/Q}(N) = \frac{1}{200}\sum_{i=1}^{200} \bar{T}_{i, N}$$
+- **Paired Statistical Inference**:
+  - 95% non-parametric bootstrap confidence intervals (`10,000` question-level resamples, `bootstrap_seed: 42`) for both marginal levels and question-aligned differences $d_i$.
+  - Two-sided paired sign-flip permutation tests (`10,000` random sign-flips across $d_i$) for consecutive budget transitions (`N_k -> N_{k+1}`), total scaling (`1 -> 20`), and pairwise model comparisons at $N \in \{1, 5, 20\}$.
 
 ---
 
 ## 6. Results
 
-### 6.1 Multi-Model Accuracy Summary (with 95% Bootstrap CIs)
+### 6.1 Multi-Model Accuracy Summary (with 95% Bootstrap CIs & Paired `1 -> 20` Gains)
 
 | Model | $N=1$ | $N=3$ | $N=5$ | $N=10$ | $N=20$ | Total Gain ($1 \rightarrow 20$) |
 |---|---:|---:|---:|---:|---:|---:|
-| `phi4-mini` (3.8B) | **93.00%** `[89.5, 96.5]` | **95.00%** `[92.0, 98.0]` | 95.00% `[92.0, 97.5]` | **96.50%** `[94.0, 99.0]` | 95.50% `[92.5, 98.0]` | +2.50 pp |
-| `qwen25-7b` (7.6B) | 90.50% `[86.5, 94.5]` | 94.00% `[90.5, 97.0]` | **96.00%** `[93.0, 98.5]` | 96.00% `[93.0, 98.5]` | **96.00%** `[93.0, 98.5]` | +5.50 pp |
-| `gemma2-9b` (9.2B) | 91.50% `[87.5, 95.0]` | 93.00% `[89.0, 96.5]` | 94.00% `[90.5, 97.0]` | 93.50% `[90.0, 96.5]` | 93.50% `[90.0, 96.5]` | +2.00 pp |
-| `llama31-8b` (8.0B) | 86.50% `[81.5, 91.0]` | 92.50% `[88.5, 96.0]` | 93.50% `[90.0, 96.5]` | 94.00% `[90.5, 97.0]` | 95.50% `[92.5, 98.0]` | +9.00 pp |
-| `ministral-8b` (8.0B) | 50.00% `[43.0, 57.0]` | 56.50% `[49.5, 63.0]` | 65.00% `[58.5, 71.5]` | 70.50% `[64.0, 76.5]` | **77.00%** `[71.0, 82.5]` | **+27.00 pp** |
+| `qwen25-7b` (7.6B) | **93.72%** `[91.0, 96.1]` | **95.25%** `[92.5, 97.6]` | **95.82%** `[93.0, 98.1]` | **96.18%** `[93.4, 98.5]` | **96.26%** `[93.5, 98.5]` | +2.53 pp `[+1.55, +3.60]`, $p=0.0001$ |
+| `phi4-mini` (3.8B) | 91.38% `[88.8, 93.7]` | 94.14% `[91.6, 96.4]` | 95.29% `[92.7, 97.5]` | 95.87% `[93.1, 98.2]` | 95.50% `[92.5, 98.0]` | +4.12 pp `[+2.35, +5.90]`, $p=0.0001$ |
+| `llama31-8b` (8.0B) | 86.75% `[83.5, 89.7]` | 91.09% `[88.0, 94.0]` | 93.21% `[90.2, 95.9]` | 94.71% `[91.8, 97.3]` | 95.50% `[92.5, 98.0]` | +8.75 pp `[+6.48, +11.15]`, $p=0.0001$ |
+| `gemma2-9b` (9.2B) | 92.37% `[89.0, 95.3]` | 93.20% `[89.7, 96.2]` | 93.48% `[90.0, 96.5]` | 93.46% `[89.8, 96.6]` | 93.50% `[90.0, 96.5]` | +1.13 pp `[+0.05, +2.23]`, $p=0.0522$ |
+| `mistral-7b` (7.2B) | 51.22% `[46.9, 55.5]` | 58.75% `[53.8, 63.6]` | 66.67% `[61.5, 71.7]` | 73.34% `[68.1, 78.4]` | **77.20%** `[71.4, 82.7]` | **+25.97 pp** `[+22.09, +29.91]`, $p=0.0001$ |
 
-### 6.2 Marginal Accuracy Gains ($\Delta$ pp / Gain per Generation)
+### 6.2 Paired Marginal Accuracy Gains ($\Delta$ pp / Paired $p$-value)
 
-| Model | $1 \rightarrow 3$ (+2 gens) | $3 \rightarrow 5$ (+2 gens) | $5 \rightarrow 10$ (+5 gens) | $10 \rightarrow 20$ (+10 gens) |
+| Model | $1 \rightarrow 3$ | $3 \rightarrow 5$ | $5 \rightarrow 10$ | $10 \rightarrow 20$ |
 |---|---:|---:|---:|---:|
-| `phi4-mini` | +2.00 pp (`+0.0100/gen`) | 0.00 pp (`0.0000/gen`) | +1.50 pp (`+0.0030/gen`) | -1.00 pp (`-0.0010/gen`) |
-| `qwen25-7b` | +3.50 pp (`+0.0175/gen`) | +2.00 pp (`+0.0100/gen`) | 0.00 pp (`0.0000/gen`) | 0.00 pp (`0.0000/gen`) |
-| `gemma2-9b` | +1.50 pp (`+0.0075/gen`) | +1.00 pp (`+0.0050/gen`) | -0.50 pp (`-0.0010/gen`) | 0.00 pp (`0.0000/gen`) |
-| `llama31-8b` | +6.00 pp (`+0.0300/gen`) | +1.00 pp (`+0.0050/gen`) | +0.50 pp (`+0.0010/gen`) | +1.50 pp (`+0.0015/gen`) |
-| `ministral-8b` | +6.50 pp (`+0.0325/gen`) | +8.50 pp (`+0.0425/gen`) | +5.50 pp (`+0.0110/gen`) | +6.50 pp (`+0.0065/gen`) |
+| `qwen25-7b` | +1.52 pp ($p=0.0001$) | +0.57 pp ($p=0.0001$) | +0.36 pp ($p=0.0112$) | +0.08 pp ($p=0.4104$, ns) |
+| `phi4-mini` | +2.77 pp ($p=0.0001$) | +1.15 pp ($p=0.0001$) | +0.57 pp ($p=0.0136$) | -0.36 pp ($p=0.2078$, ns) |
+| `llama31-8b` | +4.34 pp ($p=0.0001$) | +2.12 pp ($p=0.0001$) | +1.50 pp ($p=0.0001$) | +0.79 pp ($p=0.1153$, ns) |
+| `gemma2-9b` | +0.83 pp ($p=0.0002$) | +0.28 pp ($p=0.0975$, ns) | -0.02 pp ($p=0.8763$, ns) | +0.04 pp ($p=0.8978$, ns) |
+| `mistral-7b` | +7.52 pp ($p=0.0001$) | +7.92 pp ($p=0.0001$) | +6.68 pp ($p=0.0001$) | +3.86 pp ($p=0.0003$) |
 
-### 6.3 Visualizations
+### 6.3 Token Compute Cost (Mean Total Tokens per Question)
+
+| Model | Mean Prompt | Mean Completion | $N=1$ | $N=3$ | $N=5$ | $N=10$ | $N=20$ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `gemma2-9b` | 120 | 168 | 288 | 862 | 1,437 | 2,875 | 5,751 |
+| `phi4-mini` | 107 | 218 | 325 | 976 | 1,627 | 3,253 | 6,507 |
+| `llama31-8b` | 115 | 230 | 345 | 1,034 | 1,725 | 3,449 | 6,899 |
+| `mistral-7b` | 129 | 262 | 391 | 1,174 | 1,956 | 3,912 | 7,824 |
+| `qwen25-7b` | 137 | 289 | 426 | 1,277 | 2,129 | 4,257 | 8,515 |
+
+### 6.4 Visualizations
 
 Generated by `scripts/analyze.py --all-models` in `results/analysis/figures/`:
-1. `multi_model_comparison.png`: Scaling curves across all 5 models with 95% bootstrap confidence bands.
-2. `multi_model_marginal_gain.png`: Grouped step-wise accuracy deltas ($\Delta$ pp) illustrating diminishing returns across transitions.
-3. Per-model `<model>_accuracy_vs_generations.png`, `<model>_marginal_gain.png`, and `<model>_accuracy_vs_budget.png` plots.
+1. `multi_model_comparison.png`: Ordering-averaged scaling curves across all 5 models with 95% bootstrap confidence bands.
+2. `multi_model_accuracy_vs_tokens.png`: Accuracy vs. cumulative token compute per question across model families.
+3. `multi_model_marginal_gain.png`: Grouped step-wise accuracy deltas ($\Delta$ pp) by model and transition.
+4. Per-model `<model>_accuracy_vs_generations.png`, `<model>_marginal_gain.png`, and `<model>_accuracy_vs_budget.png` plots.
 
 ---
 
 ## 7. Discussion
 
-The empirical results reveal three distinct inference-scaling regimes rather than a single universal cutoff:
+Averaging across 200 permutations and applying paired statistical tests revises several naive conclusions from single-permutation evaluation:
 
-1. **Early Saturation in Strong Models ($N=5$ Sweet Spot):**
-   `qwen25-7b`, `gemma2-9b`, and `phi4-mini` all start above 90% at $N=1$ and capture essentially all of their consensus gains by $N=5$ (`qwen25-7b` reaches its 96.0% ceiling at $N=5$; `gemma2-9b` peaks at 94.0% at $N=5$; `phi4-mini` hits 95.0% at $N=3$ and peaks at 96.5% at $N=10$). Scaling to $N=20$ yields zero improvement (or minor 1–2 question sampling variance of `-0.5` to `-1.0 pp`).
-2. **Compute-Driven Catch-Up (`llama31-8b`):**
-   Starting 4.0 to 6.5 pp behind the top models at $N=1$ (86.5%), `llama31-8b` realizes +6.0 pp immediately at $N=3$ (92.5%) and continues climbing to **95.5%** at $N=20$—matching `phi4-mini` (95.5%) and overtaking `gemma2-9b` (93.5%).
-3. **Unsaturated Steep Scaling (`ministral-8b`):**
-   Starting at 50.0% ($N=1$), `ministral-8b` gains **+27.0 pp** by $N=20$ (77.0%) and still gains +6.5 pp between $N=10$ and $N=20$, demonstrating that lower-accuracy models benefit substantially from budgets beyond $N=20$.
-4. **Pretraining Quality vs. Parameter Count:**
-   The 3.8B `phi4-mini` model outperforms the 9.2B `gemma2-9b` and 8.0B `ministral-8b` models at every tested budget, confirming that math-oriented training quality dominates raw parameter count—while majority voting can bridge modest gaps (e.g., `llama31-8b` at $N=20$ matching `phi4-mini`).
+1. **`qwen25-7b` Leads Across Every Budget (Correcting Single-Shuffle Noise):**
+   Under a single arbitrary ordering (`seed=42`), `phi4-mini` appeared ahead at $N=1$ (`93.0%` vs `90.5%` for `qwen25-7b`). When averaged over all 20 completions per question, **`qwen25-7b` leads every model at every budget** (`93.72%` $\to$ `96.26%`), and `gemma2-9b` (`92.37%`) slightly edges `phi4-mini` (`91.38%`) at $N=1$ (though `+1.00 pp`, $p=0.4385$ is not significant).
+2. **Paired Significance Separates Real Gains from Noise:**
+   - `gemma2-9b` saturates earliest at **$N=3$** (`3->5`: `+0.28 pp`, $p=0.0975$).
+   - `qwen25-7b`, `phi4-mini`, and `llama31-8b` continue obtaining statistically significant gains through **$N=10$** (`5->10`: $p=0.0112$, $0.0136$, and $0.0001$), then plateau from $N=10 \rightarrow 20$ ($p=0.4104$, $0.2078$, and $0.1153$). In particular, `phi4-mini`'s apparent `-0.36 pp` dip at $N=20$ is statistically non-significant.
+3. **Majority Voting Bridges Baseline Deficits & Reveals Statistical Parity Among Top Models:**
+   At $N=1$, `llama31-8b` (`86.75%`) significantly trails `qwen25-7b` (`-6.98 pp`, $p=0.0001$), `gemma2-9b` (`-5.63 pp`, $p=0.0002$), and `phi4-mini` (`-4.62 pp`, $p=0.0003$). By $N=20$ (`95.50%`), pairwise tests among `qwen25-7b`, `phi4-mini`, `llama31-8b`, and `gemma2-9b` show no statistically significant differences ($p \ge 0.1476$). Thus 3.8B `phi4-mini` matches 7.6B–9.2B peers at half the parameter count, while `mistral-7b` (`51.22% -> 77.20%`) still climbs significantly at $N=10 \to 20$ ($+3.86\text{ pp}$, $p=0.0003$).
+4. **Accuracy per Token:**
+   `qwen25-7b` uses ~48% more tokens per generation (`426`) than `gemma2-9b` (`288`), yet still dominates token-efficiency at higher accuracy targets: `qwen25-7b` at $N=3$ (`1,277` tok/Q, `95.25%`) and `phi4-mini` at $N=5$ (`1,627` tok/Q, `95.29%`) match `llama31-8b` at $N=20$ (`6,899` tok/Q, `95.50%`) using **4.2×–5.4× fewer tokens**.
 
 ---
 
@@ -149,10 +165,10 @@ The empirical results reveal three distinct inference-scaling regimes rather tha
 
 ## 9. Conclusion
 
-Increasing independent generations via majority voting substantially boosts mathematical reasoning accuracy, but **the point of diminishing returns depends directly on single-sample model strength**:
-- For strong models ($\ge 90\%$ at $N=1$), **$N=5$ captures nearly all achievable gains** (`+2.5` to `+5.5 pp`), making larger budgets inefficient.
-- For mid-tier models (~86% at $N=1$), scaling to **$N=10$–$20$** closes the performance gap with stronger models (`+9.0 pp`).
-- For weaker models (~50% at $N=1$), inference-time scaling provides massive improvements (**+27.0 pp** at $N=20$) and remains unsaturated at $N=20$.
+Increasing independent generations via majority voting substantially boosts mathematical reasoning accuracy, with **statistically verified diminishing returns governed by baseline strength**:
+- For **`gemma2-9b`** (`92.37%` at $N=1$), **$N=3$** already captures its reliable gain (`+0.83 pp`, $p=0.0002$), with no significant gains thereafter ($p \ge 0.0975$).
+- For **`qwen25-7b`** (`93.72%`), **`phi4-mini`** (`91.38%`), and **`llama31-8b`** (`86.75%`), gains remain statistically significant through **$N=10$** before plateauing from $N=10 \rightarrow 20$ ($p \ge 0.1153$), leaving all top four models statistically tied by $N=20$ ($93.50\%$–$96.26\%$).
+- For **`mistral-7b`** (`51.22%` at $N=1$), inference-time scaling delivers massive, statistically significant gains across every step (**+25.97 pp** at $N=20$, $p=0.0001$) and remains unsaturated at $N=20$.
 
 ---
 

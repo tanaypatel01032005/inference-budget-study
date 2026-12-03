@@ -13,6 +13,7 @@ experiment:
   generations_per_question: 20
   inference_budgets: [1, 3, 5, 10, 20]
   shuffle_seed: 42
+  n_orderings: 200
 
 generation:
   temperature: 0.7
@@ -42,11 +43,11 @@ models:
     family: Phi-4 (Microsoft)
     params: 3.8B
     trust_remote_code: true
-  - name: ministral-8b
-    repo_id: mistralai/Ministral-8B-Instruct-2410
-    ollama_tag: ministral-3:8b
-    family: Ministral (Mistral AI)
-    params: 8.0B
+  - name: mistral-7b
+    repo_id: mistralai/Mistral-7B-Instruct-v0.3
+    ollama_tag: mistral
+    family: Mistral (Mistral AI)
+    params: 7.2B
 
 analysis:
   bootstrap_samples: 10000

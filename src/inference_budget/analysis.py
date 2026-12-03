@@ -90,6 +90,176 @@ def compute_marginal_gains(summary_df: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(gains)
 
 
+def paired_comparison_test(
+    scores_a: Any,
+    scores_b: Any,
+    n_bootstrap: int = 10000,
+    n_permutations: int = 10000,
+    confidence: float = 0.95,
+    seed: int = 42,
+) -> Dict[str, float]:
+    """Compute paired mean difference (A - B), bootstrap CI, and sign-flip permutation p-value.
+
+    Args:
+        scores_a: Per-question accuracy values for condition/model A.
+        scores_b: Per-question accuracy values for condition/model B (aligned by question).
+        n_bootstrap: Bootstrap resamples for the paired difference CI.
+        n_permutations: Random sign-flip iterations for the two-sided permutation test.
+        confidence: Confidence level (e.g., 0.95).
+        seed: Random seed for reproducibility.
+
+    Returns:
+        Dict with ``n_questions``, ``mean_a``, ``mean_b``, ``delta``,
+        ``ci_lower``, ``ci_upper``, and ``p_value``.
+    """
+    arr_a = np.asarray(scores_a, dtype=float)
+    arr_b = np.asarray(scores_b, dtype=float)
+    if arr_a.shape != arr_b.shape or arr_a.ndim != 1:
+        raise ValueError("scores_a and scores_b must be 1D arrays of equal length.")
+    if len(arr_a) == 0:
+        raise ValueError("Cannot run paired test on empty inputs.")
+
+    diff = arr_a - arr_b
+    obs_mean = float(np.mean(diff))
+
+    boot_rng = np.random.RandomState(seed)
+    idx = boot_rng.randint(0, len(diff), size=(n_bootstrap, len(diff)))
+    boot_means = diff[idx].mean(axis=1)
+
+    alpha = 1.0 - confidence
+    ci_lower = float(np.percentile(boot_means, 100.0 * alpha / 2.0))
+    ci_upper = float(np.percentile(boot_means, 100.0 * (1.0 - alpha / 2.0)))
+
+    perm_rng = np.random.RandomState(seed)
+    signs = perm_rng.choice(np.array([-1.0, 1.0]), size=(n_permutations, len(diff)))
+    perm_means = np.abs((signs * diff).mean(axis=1))
+    p_value = float((np.sum(perm_means >= abs(obs_mean) - 1e-12) + 1) / (n_permutations + 1))
+
+    return {
+        "n_questions": int(len(diff)),
+        "mean_a": float(np.mean(arr_a)),
+        "mean_b": float(np.mean(arr_b)),
+        "delta": obs_mean,
+        "ci_lower": ci_lower,
+        "ci_upper": ci_upper,
+        "p_value": p_value,
+    }
+
+
+def compute_paired_marginal_gains(
+    long_df: pd.DataFrame,
+    n_bootstrap: int = 10000,
+    n_permutations: int = 10000,
+    confidence: float = 0.95,
+    seed: int = 42,
+) -> pd.DataFrame:
+    """Compute consecutive marginal accuracy gains with paired bootstrap CIs and p-values."""
+    budgets = sorted(int(n) for n in long_df["N"].unique())
+    columns = [
+        "from_N", "to_N", "delta_accuracy", "additional_generations",
+        "accuracy_gain_per_generation", "ci_lower", "ci_upper", "p_value", "significant",
+    ]
+    if len(budgets) < 2:
+        return pd.DataFrame(columns=columns)
+
+    pivoted = long_df.pivot(index="question_id", columns="N", values="correct").sort_index()
+    rows = []
+    for i in range(1, len(budgets)):
+        prev_n, curr_n = budgets[i - 1], budgets[i]
+        paired_df = pivoted[[curr_n, prev_n]].dropna()
+        res = paired_comparison_test(
+            paired_df[curr_n].values,
+            paired_df[prev_n].values,
+            n_bootstrap=n_bootstrap,
+            n_permutations=n_permutations,
+            confidence=confidence,
+            seed=seed,
+        )
+        extra_gens = curr_n - prev_n
+        rows.append({
+            "from_N": prev_n,
+            "to_N": curr_n,
+            "delta_accuracy": res["delta"],
+            "additional_generations": extra_gens,
+            "accuracy_gain_per_generation": res["delta"] / extra_gens if extra_gens > 0 else 0.0,
+            "ci_lower": res["ci_lower"],
+            "ci_upper": res["ci_upper"],
+            "p_value": res["p_value"],
+            "significant": bool(res["p_value"] < 0.05),
+        })
+
+    return pd.DataFrame(rows)
+
+
+def compute_paired_model_comparisons(
+    model_long_dfs: Dict[str, pd.DataFrame],
+    budgets: Optional[List[int]] = None,
+    n_bootstrap: int = 10000,
+    n_permutations: int = 10000,
+    confidence: float = 0.95,
+    seed: int = 42,
+) -> pd.DataFrame:
+    """Compute pairwise paired tests between models aligned by question_id at key budgets."""
+    model_names = list(model_long_dfs.keys())
+    columns = [
+        "N", "model_a", "model_b", "accuracy_a", "accuracy_b",
+        "delta", "ci_lower", "ci_upper", "p_value", "significant",
+    ]
+    if len(model_names) < 2:
+        return pd.DataFrame(columns=columns)
+
+    if budgets is None:
+        all_budgets = sorted({
+            int(n) for df in model_long_dfs.values() for n in df["N"].unique()
+        })
+        if len(all_budgets) >= 3:
+            budgets = [all_budgets[0], all_budgets[len(all_budgets) // 2], all_budgets[-1]]
+        else:
+            budgets = all_budgets
+
+    pivots = {
+        name: df.pivot(index="question_id", columns="N", values="correct")
+        for name, df in model_long_dfs.items()
+    }
+
+    rows = []
+    for n_val in budgets:
+        for i in range(len(model_names)):
+            for j in range(i + 1, len(model_names)):
+                m_a, m_b = model_names[i], model_names[j]
+                if n_val not in pivots[m_a].columns or n_val not in pivots[m_b].columns:
+                    continue
+                joined = pd.concat(
+                    [pivots[m_a][n_val].rename("a"), pivots[m_b][n_val].rename("b")],
+                    axis=1,
+                    join="inner",
+                ).dropna()
+                if len(joined) == 0:
+                    continue
+                res = paired_comparison_test(
+                    joined["a"].values,
+                    joined["b"].values,
+                    n_bootstrap=n_bootstrap,
+                    n_permutations=n_permutations,
+                    confidence=confidence,
+                    seed=seed,
+                )
+                rows.append({
+                    "N": int(n_val),
+                    "model_a": m_a,
+                    "model_b": m_b,
+                    "accuracy_a": res["mean_a"],
+                    "accuracy_b": res["mean_b"],
+                    "delta": res["delta"],
+                    "ci_lower": res["ci_lower"],
+                    "ci_upper": res["ci_upper"],
+                    "p_value": res["p_value"],
+                    "significant": bool(res["p_value"] < 0.05),
+                })
+
+    return pd.DataFrame(rows, columns=columns)
+
+
 def create_accuracy_plot(
     summary_df: pd.DataFrame,
     ci_data: Optional[Dict[int, Tuple[float, float, float]]] = None,
@@ -310,13 +480,20 @@ def generate_summary_json(
         }
     
     for _, row in gains_df.iterrows():
-        summary["marginal_gains"].append({
+        gain_rec = {
             "from_N": int(row["from_N"]),
             "to_N": int(row["to_N"]),
             "delta_accuracy": float(row["delta_accuracy"]),
             "additional_generations": int(row["additional_generations"]),
             "accuracy_gain_per_generation": float(row["accuracy_gain_per_generation"]),
-        })
+        }
+        if "ci_lower" in gains_df.columns and pd.notna(row["ci_lower"]):
+            gain_rec["ci_lower"] = float(row["ci_lower"])
+            gain_rec["ci_upper"] = float(row["ci_upper"])
+        if "p_value" in gains_df.columns and pd.notna(row["p_value"]):
+            gain_rec["p_value"] = float(row["p_value"])
+            gain_rec["significant"] = bool(row["significant"])
+        summary["marginal_gains"].append(gain_rec)
     
     for n, (acc, lower, upper) in ci_data.items():
         summary["confidence_intervals"][str(n)] = {
@@ -559,4 +736,128 @@ def create_multi_model_marginal_gain_plot(
     plt.close(fig)
 
     print(f"Saved multi-model marginal gain plot to {output_path}")
+    return output_path
+
+
+def create_multi_model_accuracy_vs_tokens_plot(
+    model_results: Dict[str, Tuple[pd.DataFrame, Dict[int, Tuple[float, float, float]]]],
+    output_path: Optional[Path] = None,
+) -> Path:
+    """Plot exact-match accuracy against mean total tokens per question across models.
+
+    Args:
+        model_results: Mapping from display label -> (summary_df, ci_data), where
+            ``summary_df`` contains ``mean_total_tokens``, ``N``, and ``accuracy``.
+        output_path: Where to save the figure.
+
+    Returns:
+        Path to the saved figure.
+    """
+    fig, ax = plt.subplots(figsize=(12, 7))
+    palette = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b"]
+    markers = ["o", "s", "^", "D", "v", "P"]
+
+    all_lowers = []
+    all_uppers = []
+    all_tokens = []
+    # Keep track of label placements so N=1 / N=5 / N=20 endpoints remain legible.
+    model_points: List[Tuple[int, str, np.ndarray, np.ndarray, np.ndarray, str]] = []
+
+    for idx, (label, (summary_df, ci_data)) in enumerate(model_results.items()):
+        if "mean_total_tokens" not in summary_df.columns or len(summary_df) == 0:
+            continue
+        sorted_df = summary_df.sort_values("N")
+        tokens = sorted_df["mean_total_tokens"].values.astype(float)
+        n_values = sorted_df["N"].values.astype(int)
+        accuracies = sorted_df["accuracy"].values * 100
+        color = palette[idx % len(palette)]
+        marker = markers[idx % len(markers)]
+
+        all_tokens.extend(tokens.tolist())
+        if ci_data:
+            ci_lower = np.array([ci_data[int(n)][1] * 100 for n in n_values])
+            ci_upper = np.array([ci_data[int(n)][2] * 100 for n in n_values])
+            all_lowers.extend(ci_lower.tolist())
+            all_uppers.extend(ci_upper.tolist())
+            ax.plot(
+                tokens, accuracies, marker=marker, linewidth=2.2, markersize=7,
+                color=color, label=label, zorder=3,
+            )
+            ax.fill_between(tokens, ci_lower, ci_upper, color=color, alpha=0.10, zorder=1)
+        else:
+            all_lowers.extend(accuracies.tolist())
+            all_uppers.extend(accuracies.tolist())
+            ax.plot(
+                tokens, accuracies, marker=marker, linewidth=2.2, markersize=7,
+                color=color, label=label, zorder=3,
+            )
+
+        model_points.append((idx, label, n_values, tokens, accuracies, color))
+
+    y_low = max(0.0, (min(all_lowers) - 4.0) if all_lowers else 40.0)
+    y_high = (max(all_uppers) + 8.0) if all_uppers else 108.0
+    max_tok = max(all_tokens) if all_tokens else 1000.0
+
+    # Group nearby token coordinates at identical N tiers for collision-free y spacing.
+    tier_points: Dict[int, List[Tuple[float, float, int, str, int]]] = {}
+    for idx, _, n_values, tokens, accuracies, color in model_points:
+        for n_val, tok, acc in zip(n_values, tokens, accuracies):
+            tier_points.setdefault(int(n_val), []).append((float(tok), float(acc), idx, color, int(n_val)))
+
+    min_gap = max(2.8, (y_high - y_low) * 0.048)
+    for n_val, pts in tier_points.items():
+        # Spread vertically per budget tier when horizontal token distances are small.
+        pts_sorted = sorted(pts, key=lambda item: (item[1], item[2]))
+        placed_ys = _resolve_vertical_positions(
+            [p[1] for p in pts_sorted],
+            min_gap=min_gap,
+            y_min=y_low + 2.0,
+            y_max=y_high - 1.5,
+        )
+        for (tok, acc, _, color, n_tag), label_y in zip(pts_sorted, placed_ys):
+            needs_leader = abs(label_y - acc) > 0.6
+            text = f"N={n_tag}: {acc:.1f}%" if n_tag in (1, 20) else f"{acc:.1f}%"
+            ax.annotate(
+                text,
+                xy=(tok, acc),
+                xytext=(tok, label_y),
+                ha="center",
+                va="center",
+                fontsize=7.2,
+                fontweight="bold",
+                color=color,
+                bbox=dict(
+                    boxstyle="round,pad=0.14",
+                    facecolor="white",
+                    edgecolor=color,
+                    alpha=0.92,
+                    linewidth=0.7,
+                ),
+                arrowprops=dict(arrowstyle="-", color=color, lw=0.7, alpha=0.7) if needs_leader else None,
+                zorder=5,
+            )
+
+    ax.set_xlabel("Mean Total Tokens per Question (Prompt + Completion)", fontsize=13)
+    ax.set_ylabel("Exact-Match Accuracy (%)", fontsize=13)
+    ax.set_title(
+        "Accuracy vs. Token Compute Budget Across Model Families\n"
+        "(Ordering-Averaged GSM8K Accuracy with 95% Bootstrap CI)",
+        fontsize=14, fontweight="bold",
+    )
+    ax.set_xlim(-max_tok * 0.04, max_tok * 1.07)
+    ax.set_ylim(y_low, y_high)
+    y_ticks = [t for t in range(0, 101, 10) if t >= y_low - 2]
+    if y_ticks:
+        ax.set_yticks(y_ticks)
+    ax.legend(fontsize=10, loc="lower right")
+    ax.grid(True, alpha=0.3)
+
+    plt.tight_layout()
+    if output_path is None:
+        output_path = Path("results/analysis/figures/multi_model_accuracy_vs_tokens.png")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+    print(f"Saved multi-model accuracy vs tokens plot to {output_path}")
     return output_path

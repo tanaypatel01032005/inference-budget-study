@@ -22,6 +22,7 @@ from src.inference_budget.evaluation import (
     parse_sheshnag_results,
     run_evaluation,
     compute_accuracy,
+    compute_token_summary,
     IncompleteResultsError,
 )
 
@@ -52,7 +53,8 @@ def evaluate_one(
         print(f"  Successfully parsed: {successful} ({successful/total_gens*100:.1f}%)")
         print(f"  Unparseable: {total_gens - successful} ({(total_gens-successful)/total_gens*100:.1f}%)")
 
-    print("\nRunning evaluation...")
+    n_orderings = int(config["experiment"].get("n_orderings", 1))
+    print(f"\nRunning evaluation (orderings={n_orderings})...")
     wide_df, long_df = run_evaluation(
         generations, dataset, config, allow_incomplete=allow_incomplete
     )
@@ -70,6 +72,10 @@ def evaluate_one(
     print(f"  Long format: {long_path}")
 
     summary = compute_accuracy(long_df)
+    token_summary = compute_token_summary(long_df)
+    if not token_summary.empty:
+        summary = summary.merge(token_summary, on="N", how="left")
+
     header = f"ACCURACY RESULTS ({model_name})" if model_name else "ACCURACY RESULTS"
     print(f"\n{'='*50}")
     print(header)
@@ -77,8 +83,9 @@ def evaluate_one(
     print(f"{'N':>5} | {'Correct':>8} | {'Total':>6} | {'Accuracy':>10}")
     print(f"{'-'*5}-+-{'-'*8}-+-{'-'*6}-+-{'-'*10}")
     for _, row in summary.iterrows():
+        corr_str = f"{row['correct']:>8.2f}" if n_orderings > 1 else f"{int(round(row['correct'])):>8d}"
         print(
-            f"{int(row['N']):>5} | {int(row['correct']):>8} | "
+            f"{int(row['N']):>5} | {corr_str} | "
             f"{int(row['total']):>6} | {row['accuracy']:>9.2%}"
         )
     print(f"{'='*50}")
