@@ -12,10 +12,8 @@ Usage:
 
 import argparse
 import json
-import re
 import sys
 import threading
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -75,53 +73,6 @@ def run_single_request(
     )
 
 
-def verify_ollama_gpu(
-    ollama_tag: str,
-    base_url: str,
-    min_vram_ratio: float = 0.99,
-) -> float:
-    """Warm-load the model in Ollama and assert it resides on GPU VRAM (no CPU offload)."""
-    base_root = re.sub(r"/v1/?$", "", base_url.rstrip("/"))
-    load_req = urllib.request.Request(
-        f"{base_root}/api/generate",
-        data=json.dumps({"model": ollama_tag, "keep_alive": "10m"}).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(load_req, timeout=120) as resp:
-        resp.read()
-
-    with urllib.request.urlopen(f"{base_root}/api/ps", timeout=30) as resp:
-        ps_data = json.loads(resp.read().decode("utf-8"))
-
-    target_base = ollama_tag.split(":", 1)[0]
-    matched = None
-    for m in ps_data.get("models", []):
-        name = m.get("name", "") or m.get("model", "")
-        if name in (ollama_tag, f"{ollama_tag}:latest") or name.split(":", 1)[0] == target_base:
-            matched = m
-            break
-
-    if not matched:
-        raise RuntimeError(
-            f"GPU check failed: '{ollama_tag}' did not appear in Ollama /api/ps after loading."
-        )
-
-    size = int(matched.get("size", 0) or 0)
-    size_vram = int(matched.get("size_vram", 0) or 0)
-    vram_ratio = (size_vram / size) if size > 0 else 0.0
-    if size_vram <= 0 or vram_ratio < min_vram_ratio:
-        raise RuntimeError(
-            f"GPU required (--require-gpu): '{ollama_tag}' loaded at {vram_ratio*100:.1f}% GPU "
-            f"(size_vram={size_vram}, size={size}). "
-            "Check CUDA/nvidia-smi, set OLLAMA_NUM_GPU=999, OLLAMA_CONTEXT_LENGTH=3072, "
-            "OLLAMA_FLASH_ATTENTION=1, OLLAMA_KV_CACHE_TYPE=q8_0, or reduce --workers."
-        )
-
-    print(f"Verified '{ollama_tag}' on GPU: {vram_ratio*100:.1f}% VRAM ({size_vram / 1e9:.2f} GB).")
-    return vram_ratio
-
-
 def run_ollama_model(
     ollama_tag: str,
     pending: List[Tuple[str, str]],
@@ -129,7 +80,6 @@ def run_ollama_model(
     gen_params: Dict[str, Any],
     base_url: str,
     workers: int,
-    require_gpu: bool = False,
 ) -> None:
     """Run all pending requests concurrently against a local Ollama server."""
     client = OpenAI(base_url=base_url, api_key="ollama")
@@ -141,9 +91,6 @@ def run_ollama_model(
             f"Model '{ollama_tag}' not found in Ollama at {base_url}. "
             f"Run: ollama pull {ollama_tag}"
         )
-
-    if require_gpu:
-        verify_ollama_gpu(ollama_tag, base_url)
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     write_lock = threading.Lock()
@@ -216,11 +163,6 @@ def main():
         help="Benchmark key from config.yaml (default: gsm8k; e.g. math500).",
     )
     parser.add_argument(
-        "--require-gpu",
-        action="store_true",
-        help="Abort immediately unless Ollama loads 100%% of model weights onto GPU VRAM.",
-    )
-    parser.add_argument(
         "--output",
         type=str,
         default=None,
@@ -273,7 +215,6 @@ def main():
             gen_params=gen_params,
             base_url=args.base_url,
             workers=args.workers,
-            require_gpu=args.require_gpu,
         )
         print(f"Finished {name} -> {output_path}")
 

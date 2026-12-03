@@ -14,7 +14,7 @@ from scripts.run_hf_local import (
     load_completed_ids,
     resolve_models,
 )
-from scripts.run_ollama import resolve_ollama_tag, verify_ollama_gpu
+from scripts.run_ollama import resolve_ollama_tag
 from src.inference_budget.analysis import (
     compute_marginal_gains,
     compute_paired_marginal_gains,
@@ -288,29 +288,4 @@ class TestMath500Support:
         _, long_df = run_evaluation(parsed, ds, cfg)
         summary = compute_accuracy(long_df)
         assert (summary["accuracy"] == 1.0).all()
-
-    def test_verify_ollama_gpu_rejects_cpu_offload(self, monkeypatch):
-        import io
-        import pytest
-        import urllib.request
-
-        def make_urlopen(size_vram, size):
-            def fake_urlopen(req_or_url, timeout=30):
-                url = req_or_url.full_url if hasattr(req_or_url, "full_url") else str(req_or_url)
-                if url.endswith("/api/generate"):
-                    return io.BytesIO(b"{}")
-                payload = json.dumps({"models": [{"name": "phi4-mini:latest", "size": size, "size_vram": size_vram}]})
-                return io.BytesIO(payload.encode("utf-8"))
-            return fake_urlopen
-
-        monkeypatch.setattr(urllib.request, "urlopen", make_urlopen(2_700_000_000, 2_700_000_000))
-        assert verify_ollama_gpu("phi4-mini", "http://127.0.0.1:11434/v1") == 1.0
-
-        monkeypatch.setattr(urllib.request, "urlopen", make_urlopen(1_500_000_000, 2_700_000_000))
-        with pytest.raises(RuntimeError, match="GPU required"):
-            verify_ollama_gpu("phi4-mini", "http://127.0.0.1:11434/v1")
-
-        monkeypatch.setattr(urllib.request, "urlopen", make_urlopen(0, 2_700_000_000))
-        with pytest.raises(RuntimeError, match="GPU required"):
-            verify_ollama_gpu("phi4-mini", "http://127.0.0.1:11434/v1")
 

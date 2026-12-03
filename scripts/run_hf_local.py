@@ -143,15 +143,11 @@ def run_transformers_backend(
     batch_size: int,
     quantization: str,
     trust_remote_code: bool = False,
-    require_gpu: bool = False,
 ) -> None:
     """Run batched generation with Hugging Face transformers (+ optional 4-bit bitsandbytes)."""
     import torch
     from tqdm import tqdm
     from transformers import AutoModelForCausalLM, AutoTokenizer
-
-    if require_gpu and not torch.cuda.is_available():
-        raise RuntimeError("CUDA GPU required (--require-gpu), but torch.cuda.is_available() is False.")
 
     token = os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN") or None
 
@@ -163,7 +159,7 @@ def run_transformers_backend(
         tokenizer.pad_token = tokenizer.eos_token
 
     model_kwargs: Dict[str, Any] = {
-        "device_map": {"": 0} if require_gpu else "auto",
+        "device_map": "auto",
         "token": token,
         "trust_remote_code": trust_remote_code,
     }
@@ -254,13 +250,8 @@ def run_vllm_backend(
     batch_size: int,
     quantization: str,
     trust_remote_code: bool = False,
-    require_gpu: bool = False,
 ) -> None:
     """Run high-throughput batched generation using vLLM."""
-    if require_gpu:
-        import torch
-        if not torch.cuda.is_available():
-            raise RuntimeError("CUDA GPU required (--require-gpu), but torch.cuda.is_available() is False.")
     from vllm import LLM, SamplingParams
 
     llm_kwargs: Dict[str, Any] = {
@@ -368,11 +359,6 @@ def main():
         action="store_true",
         help="Allow custom modeling code from Hugging Face repositories.",
     )
-    parser.add_argument(
-        "--require-gpu",
-        action="store_true",
-        help="Fail fast if CUDA is unavailable and force all model weights onto GPU (no CPU offload).",
-    )
     args = parser.parse_args()
 
     configure_isolated_caches()
@@ -418,13 +404,11 @@ def main():
             run_vllm_backend(
                 repo_id, pending, output_path, gen_params, args.batch_size,
                 args.quantization, trust_remote_code=trust_remote_code,
-                require_gpu=args.require_gpu,
             )
         else:
             run_transformers_backend(
                 repo_id, pending, output_path, gen_params, args.batch_size,
                 args.quantization, trust_remote_code=trust_remote_code,
-                require_gpu=args.require_gpu,
             )
 
         print(f"Finished {name} -> {output_path}")
