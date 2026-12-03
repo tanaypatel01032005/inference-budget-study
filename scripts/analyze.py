@@ -168,7 +168,6 @@ def main():
         with open(analysis_dir / "multi_model_summary.json", "w", encoding="utf-8") as f:
             json.dump(multi_json, f, indent=2)
 
-        update_multi_model_summary_md(combined_df)
         print(f"\nMulti-model analysis complete! Figures: {figures_dir}, Summary: {analysis_dir}")
         return
 
@@ -179,68 +178,11 @@ def main():
         print(f"Run: python scripts/evaluate.py{' --model ' + args.model if args.model else ''}")
         sys.exit(1)
 
-    summary_with_ci, gains, ci_data = analyze_one(long_path, config, model_name=args.model)
-    if not args.model:
-        update_results_summary(summary_with_ci, gains, ci_data, config)
+    analyze_one(long_path, config, model_name=args.model)
 
     print("\nAnalysis complete!")
     print(f"  Figures: {resolve_path(config['paths']['figures'])}")
     print(f"  Summary: {resolve_path(config['paths']['results_analysis'])}")
-
-
-def update_results_summary(summary_df, gains_df, ci_data, config):
-    """Update the results summary markdown file."""
-    report_path = resolve_path("reports/results_summary.md")
-    
-    lines = ["# Results Summary\n"]
-    lines.append(f"*Generated automatically by analyze.py*\n")
-    
-    lines.append("\n## Accuracy by Inference Budget\n")
-    lines.append("| N | Correct | Total | Accuracy | 95% CI Lower | 95% CI Upper |")
-    lines.append("|---:|---:|---:|---:|---:|---:|")
-    for _, row in summary_df.iterrows():
-        n = int(row["N"])
-        lines.append(
-            f"| {n} | {int(row['correct'])} | {int(row['total'])} | "
-            f"{row['accuracy']:.4f} | {row['ci_lower']:.4f} | {row['ci_upper']:.4f} |"
-        )
-    
-    lines.append("\n## Marginal Gains\n")
-    lines.append("| From N | To N | Δ Accuracy | Gain per Generation |")
-    lines.append("|---:|---:|---:|---:|")
-    for _, row in gains_df.iterrows():
-        lines.append(
-            f"| {int(row['from_N'])} | {int(row['to_N'])} | "
-            f"{row['delta_accuracy']:+.4f} | {row['accuracy_gain_per_generation']:.6f} |"
-        )
-    
-    lines.append("")
-    
-    with open(report_path, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines))
-    
-    print(f"Updated results summary: {report_path}")
-
-
-def update_multi_model_summary_md(combined_df: pd.DataFrame):
-    """Write cross-model comparison table to reports/results_summary.md."""
-    report_path = resolve_path("reports/results_summary.md")
-    lines = [
-        "# Multi-Model Results Summary\n",
-        "*Generated automatically by analyze.py --all-models*\n",
-        "\n## Accuracy by Model and Inference Budget\n",
-        "| Model | Family | Params | N | Accuracy | 95% CI Lower | 95% CI Upper |",
-        "|---|---|---:|---:|---:|---:|---:|",
-    ]
-    for _, row in combined_df.iterrows():
-        lines.append(
-            f"| {row['model']} | {row['family']} | {row['params']} | {int(row['N'])} | "
-            f"{row['accuracy']:.4f} | {row['ci_lower']:.4f} | {row['ci_upper']:.4f} |"
-        )
-    lines.append("")
-    with open(report_path, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines))
-    print(f"Updated multi-model results summary: {report_path}")
 
 
 if __name__ == "__main__":
