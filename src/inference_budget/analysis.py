@@ -405,7 +405,7 @@ def create_multi_model_marginal_gain_plot(
     model_gains: Dict[str, pd.DataFrame],
     output_path: Optional[Path] = None,
 ) -> Path:
-    """Plot grouped marginal accuracy gains per transition across models."""
+    """Plot grouped marginal accuracy gains across models per budget transition."""
     fig, ax = plt.subplots(figsize=(11, 6))
     palette = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b"]
 
@@ -413,27 +413,40 @@ def create_multi_model_marginal_gain_plot(
     if not model_names:
         return output_path or Path("results/analysis/figures/multi_model_marginal_gain.png")
 
-    first_df = model_gains[model_names[0]]
-    transitions = [f"{int(r['from_N'])}->{int(r['to_N'])}" for _, r in first_df.iterrows()]
-    x = np.arange(len(transitions))
-    width = 0.8 / max(len(model_names), 1)
+    transition_pairs = sorted(
+        {
+            (int(r["from_N"]), int(r["to_N"]))
+            for df in model_gains.values()
+            for _, r in df.iterrows()
+        }
+    )
+    transitions = [f"{from_n}->{to_n}" for from_n, to_n in transition_pairs]
+    x = np.arange(len(model_names))
+    width = 0.8 / max(len(transition_pairs), 1)
 
-    for idx, name in enumerate(model_names):
-        df = model_gains[name]
-        deltas = df["delta_accuracy"].values * 100
-        offset = (idx - (len(model_names) - 1) / 2) * width
+    lookup = {
+        name: {
+            (int(r["from_N"]), int(r["to_N"])): float(r["delta_accuracy"]) * 100
+            for _, r in df.iterrows()
+        }
+        for name, df in model_gains.items()
+    }
+
+    for idx, (pair, label) in enumerate(zip(transition_pairs, transitions)):
+        deltas = [lookup[name].get(pair, 0.0) for name in model_names]
+        offset = (idx - (len(transition_pairs) - 1) / 2) * width
         ax.bar(
             x + offset, deltas, width=width,
-            color=palette[idx % len(palette)], label=name, edgecolor="white", linewidth=0.5,
+            color=palette[idx % len(palette)], label=label, edgecolor="white", linewidth=0.5,
         )
 
-    ax.set_xlabel("Generation Budget Transition", fontsize=13)
+    ax.set_xlabel("Model", fontsize=13)
     ax.set_ylabel("Accuracy Improvement (pp)", fontsize=13)
-    ax.set_title("Marginal Accuracy Gain Across Model Families", fontsize=14, fontweight="bold")
+    ax.set_title("Marginal Accuracy Gain Across Models by Budget Transition", fontsize=14, fontweight="bold")
     ax.set_xticks(x)
-    ax.set_xticklabels(transitions)
+    ax.set_xticklabels(model_names)
     ax.axhline(y=0, color="black", linewidth=0.5)
-    ax.legend(fontsize=10)
+    ax.legend(title="Budget Transition (N)", fontsize=10, title_fontsize=10)
     ax.grid(True, alpha=0.3, axis="y")
 
     plt.tight_layout()

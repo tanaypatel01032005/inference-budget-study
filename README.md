@@ -33,18 +33,8 @@
 #### 1. Accuracy Scaling Curve Across All 5 Models (Line Chart)
 ![Inference-Time Scaling Across Model Families](results/analysis/figures/multi_model_comparison.png)
 
-#### 2. Marginal Accuracy Gain per Budget Increase (Grouped Bar Chart)
-![Marginal Accuracy Gain Across Model Families](results/analysis/figures/multi_model_marginal_gain.png)
-
-#### 3. Baseline ($N=1$ Bars) vs. Majority Vote ($N=20$ Line)
-```mermaid
-xychart-beta
-    title "Single-Pass (N=1 Bars) vs. Majority Vote (N=20 Line)"
-    x-axis ["phi4-mini (3.8B)", "qwen25-7b (7.6B)", "gemma2-9b (9.2B)", "llama31-8b (8.0B)", "ministral-8b (8.0B)"]
-    y-axis "Exact-Match Accuracy (%)" 40 --> 100
-    bar [93.0, 90.5, 91.5, 86.5, 50.0]
-    line [95.5, 96.0, 93.5, 95.5, 77.0]
-```
+#### 2. Marginal Accuracy Gain Across Models by Budget Transition (Grouped Bar Chart)
+![Marginal Accuracy Gain Across Models by Budget Transition](results/analysis/figures/multi_model_marginal_gain.png)
 
 Full data tables and individual model figures are stored in `results/analysis/` (`multi_model_summary.csv`, `multi_model_summary.json`) and [reports/results_summary.md](reports/results_summary.md).
 
