@@ -1,13 +1,17 @@
 # Inference Budget Study
 
-> **Does generating more answers make an LLM better at math—and when does extra compute stop paying off?**  
-> A controlled multi-model empirical study of inference-time scaling (self-consistency / majority voting) across **5 independent model families** on GSM8K.
+> **Does generating multiple answers and taking a majority vote make an LLM better at math—and when does extra compute stop paying off?**
 
----
+## About
 
-## Research Question
+**Inference Budget Study** is a controlled, reproducible empirical study measuring how **inference-time scaling** (specifically **self-consistency / majority voting**) affects mathematical reasoning accuracy across **5 independent open-weight LLM families**.
 
-> **How does increasing the number of independent generations ($N$) affect mathematical reasoning accuracy, and at what budget does additional inference compute hit diminishing returns?**
+When solving multi-step math problems, an LLM can sample **1 answer** ($N=1$) or sample **$N$ independent reasoning paths** at temperature `0.7` and pick the most frequent final answer ($N \in \{1, 3, 5, 10, 20\}$). Generating more answers increases inference cost linearly ($N\times$ tokens and latency), raising two practical questions:
+
+1. **How much accuracy does majority voting actually recover** as the generation budget $N$ grows?
+2. **At what budget $N$ does extra compute hit diminishing returns** across different model families and baseline skill levels?
+
+To answer this fairly without confounding variables, all **5 models** (`phi4-mini` 3.8B, `qwen25-7b` 7.6B, `gemma2-9b` 9.2B, `llama31-8b` 8.0B, and `ministral-8b` 8.0B) are evaluated on the exact same frozen **200-question GSM8K** test sample using an identical prompt template, identical sampling hyperparameters, nested generation pools, deterministic tie-breaking, and 10,000-sample bootstrap confidence intervals (**20,000 completions total**).
 
 ---
 
