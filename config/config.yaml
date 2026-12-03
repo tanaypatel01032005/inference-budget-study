@@ -20,10 +20,6 @@ generation:
   max_tokens: 1024
   seed: null  # null = independent stochastic generations
 
-sheshnag:
-  base_url: "${SHESHNAG_BASE_URL}"
-  model_id: "${SHESHNAG_MODEL_ID}"
-
 models:
   - name: qwen25-7b
     repo_id: Qwen/Qwen2.5-7B-Instruct
@@ -61,8 +57,6 @@ paths:
   prompt_template: "prompts/math_reasoning.txt"
   dataset_processed: "data/processed/gsm8k_test_200.csv"
   dataset_metadata: "data/metadata/dataset_metadata.json"
-  batch_output: "batch/generated/sheshnag_batch.jsonl"
-  batch_results: "batch/results/"
   results_raw: "results/raw/sheshnag_results.jsonl"
   results_parsed: "results/parsed/generations.csv"
   results_final: "results/final/evaluation.csv"

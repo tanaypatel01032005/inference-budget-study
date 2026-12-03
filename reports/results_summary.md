@@ -17,6 +17,11 @@
 | llama31-8b | Llama 3.1 (Meta) | 8.0B | 5 | 0.9350 | 0.9000 | 0.9650 |
 | llama31-8b | Llama 3.1 (Meta) | 8.0B | 10 | 0.9400 | 0.9050 | 0.9700 |
 | llama31-8b | Llama 3.1 (Meta) | 8.0B | 20 | 0.9550 | 0.9250 | 0.9800 |
+| gemma2-9b | Gemma 2 (Google) | 9.2B | 1 | 0.9150 | 0.8750 | 0.9500 |
+| gemma2-9b | Gemma 2 (Google) | 9.2B | 3 | 0.9300 | 0.8900 | 0.9650 |
+| gemma2-9b | Gemma 2 (Google) | 9.2B | 5 | 0.9400 | 0.9050 | 0.9700 |
+| gemma2-9b | Gemma 2 (Google) | 9.2B | 10 | 0.9350 | 0.9000 | 0.9650 |
+| gemma2-9b | Gemma 2 (Google) | 9.2B | 20 | 0.9350 | 0.9000 | 0.9650 |
 | phi4-mini | Phi-4 (Microsoft) | 3.8B | 1 | 0.9300 | 0.8950 | 0.9650 |
 | phi4-mini | Phi-4 (Microsoft) | 3.8B | 3 | 0.9500 | 0.9200 | 0.9800 |
 | phi4-mini | Phi-4 (Microsoft) | 3.8B | 5 | 0.9500 | 0.9200 | 0.9750 |
