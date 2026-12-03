@@ -337,6 +337,36 @@ def generate_summary_json(
     return output_path
 
 
+def _resolve_vertical_positions(
+    ys: List[float], min_gap: float, y_min: float, y_max: float
+) -> List[float]:
+    """Spread sorted y-values so adjacent text labels stay separated by min_gap."""
+    if not ys:
+        return []
+    placed = list(ys)
+    for i in range(1, len(placed)):
+        if placed[i] - placed[i - 1] < min_gap:
+            placed[i] = placed[i - 1] + min_gap
+
+    # Center the adjusted group around its original midpoint, then clamp to bounds.
+    shift = (sum(ys) / len(ys)) - (sum(placed) / len(placed))
+    placed = [y + shift for y in placed]
+
+    if placed[-1] > y_max:
+        placed[-1] = y_max
+        for i in range(len(placed) - 2, -1, -1):
+            if placed[i + 1] - placed[i] < min_gap:
+                placed[i] = placed[i + 1] - min_gap
+
+    if placed[0] < y_min:
+        placed[0] = y_min
+        for i in range(1, len(placed)):
+            if placed[i] - placed[i - 1] < min_gap:
+                placed[i] = placed[i - 1] + min_gap
+
+    return placed
+
+
 def create_multi_model_comparison_plot(
     model_results: Dict[str, Tuple[pd.DataFrame, Dict[int, Tuple[float, float, float]]]],
     output_path: Optional[Path] = None,
@@ -350,11 +380,15 @@ def create_multi_model_comparison_plot(
     Returns:
         Path to the saved figure.
     """
-    fig, ax = plt.subplots(figsize=(11, 6.5))
+    fig, ax = plt.subplots(figsize=(12, 7))
     palette = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b"]
     markers = ["o", "s", "^", "D", "v", "P"]
 
     all_n = set()
+    all_lowers = []
+    all_uppers = []
+    points_by_n: Dict[int, List[Tuple[float, str, float]]] = {}
+
     for idx, (label, (summary_df, ci_data)) in enumerate(model_results.items()):
         sorted_df = summary_df.sort_values("N")
         n_values = sorted_df["N"].values
@@ -363,30 +397,75 @@ def create_multi_model_comparison_plot(
         color = palette[idx % len(palette)]
         marker = markers[idx % len(markers)]
 
+        for n_val, acc_val in zip(n_values, accuracies):
+            points_by_n.setdefault(int(n_val), []).append((float(acc_val), color, idx))
+
         if ci_data:
             ci_lower = np.array([ci_data[int(n)][1] * 100 for n in n_values])
             ci_upper = np.array([ci_data[int(n)][2] * 100 for n in n_values])
+            all_lowers.extend(ci_lower.tolist())
+            all_uppers.extend(ci_upper.tolist())
             ax.plot(
                 n_values, accuracies, marker=marker, linewidth=2.2, markersize=7,
-                color=color, label=label,
+                color=color, label=label, zorder=3,
             )
-            ax.fill_between(n_values, ci_lower, ci_upper, color=color, alpha=0.12)
+            ax.fill_between(n_values, ci_lower, ci_upper, color=color, alpha=0.12, zorder=1)
         else:
+            all_lowers.extend(accuracies.tolist())
+            all_uppers.extend(accuracies.tolist())
             ax.plot(
                 n_values, accuracies, marker=marker, linewidth=2.2, markersize=7,
-                color=color, label=label,
+                color=color, label=label, zorder=3,
             )
 
-    sorted_n = sorted(all_n)
+    y_low = max(0.0, (min(all_lowers) - 4.0) if all_lowers else 40.0)
+    y_high = (max(all_uppers) + 8.0) if all_uppers else 108.0
+    min_gap = max(2.8, (y_high - y_low) * 0.048)
+
+    for n_val, pts in points_by_n.items():
+        pts_sorted = sorted(pts, key=lambda item: (item[0], item[2]))
+        placed_ys = _resolve_vertical_positions(
+            [p[0] for p in pts_sorted],
+            min_gap=min_gap,
+            y_min=y_low + 2.0,
+            y_max=y_high - 1.5,
+        )
+        for (orig_y, color, _), label_y in zip(pts_sorted, placed_ys):
+            needs_leader = abs(label_y - orig_y) > 0.6
+            ax.annotate(
+                f"{orig_y:.1f}%",
+                xy=(n_val, orig_y),
+                xytext=(n_val, label_y),
+                ha="center",
+                va="center",
+                fontsize=7.5,
+                fontweight="bold",
+                color=color,
+                bbox=dict(
+                    boxstyle="round,pad=0.15",
+                    facecolor="white",
+                    edgecolor=color,
+                    alpha=0.92,
+                    linewidth=0.7,
+                ),
+                arrowprops=dict(arrowstyle="-", color=color, lw=0.7, alpha=0.7) if needs_leader else None,
+                zorder=5,
+            )
+
     ax.set_xlabel("Number of Generations (N)", fontsize=13)
     ax.set_ylabel("Exact-Match Accuracy (%)", fontsize=13)
     ax.set_title(
         "Inference-Time Scaling Across Model Families\n(GSM8K Exact-Match Accuracy with 95% Bootstrap CI)",
         fontsize=14, fontweight="bold",
     )
+    sorted_n = sorted(all_n)
     if sorted_n:
         ax.set_xticks(sorted_n)
-        ax.set_xlim(0, max(sorted_n) + 1.5)
+        ax.set_xlim(min(sorted_n) - 1.0, max(sorted_n) + 1.5)
+    ax.set_ylim(y_low, y_high)
+    y_ticks = [t for t in range(0, 101, 10) if t >= y_low - 2]
+    if y_ticks:
+        ax.set_yticks(y_ticks)
     ax.legend(fontsize=10, loc="lower right")
     ax.grid(True, alpha=0.3)
 
@@ -406,7 +485,7 @@ def create_multi_model_marginal_gain_plot(
     output_path: Optional[Path] = None,
 ) -> Path:
     """Plot grouped marginal accuracy gains across models per budget transition."""
-    fig, ax = plt.subplots(figsize=(11, 6))
+    fig, ax = plt.subplots(figsize=(11.5, 6.2))
     palette = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b"]
 
     model_names = list(model_gains.keys())
@@ -432,13 +511,36 @@ def create_multi_model_marginal_gain_plot(
         for name, df in model_gains.items()
     }
 
+    all_deltas = []
     for idx, (pair, label) in enumerate(zip(transition_pairs, transitions)):
         deltas = [lookup[name].get(pair, 0.0) for name in model_names]
+        all_deltas.extend(deltas)
         offset = (idx - (len(transition_pairs) - 1) / 2) * width
-        ax.bar(
+        bars = ax.bar(
             x + offset, deltas, width=width,
             color=palette[idx % len(palette)], label=label, edgecolor="white", linewidth=0.5,
         )
+        for bar, val in zip(bars, deltas):
+            y_pos = bar.get_height()
+            label_text = f"{val:+.1f}" if abs(val) >= 0.05 else "0.0"
+            ax.annotate(
+                label_text,
+                xy=(bar.get_x() + bar.get_width() / 2.0, y_pos),
+                xytext=(0, 3 if y_pos >= 0 else -3),
+                textcoords="offset points",
+                ha="center",
+                va="bottom" if y_pos >= 0 else "top",
+                fontsize=8,
+                fontweight="bold",
+            )
+
+    if all_deltas:
+        min_d = min(all_deltas)
+        max_d = max(all_deltas)
+        span = max(max_d - min_d, 1.0)
+        y_bottom = (min_d - 0.14 * span) if min_d < 0 else min(0.0, min_d)
+        y_top = max_d + 0.14 * span
+        ax.set_ylim(y_bottom, y_top)
 
     ax.set_xlabel("Model", fontsize=13)
     ax.set_ylabel("Accuracy Improvement (pp)", fontsize=13)
