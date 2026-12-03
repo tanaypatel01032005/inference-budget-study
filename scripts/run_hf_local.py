@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run local/cloud GPU inference directly using Hugging Face models.
 
-Resumable batch-style runner designed for Google Colab / Kaggle / GPU nodes
+Resumable batch-style runner designed for local GPUs and GPU nodes
 (or multi-model comparisons without Sheshnag). Writes completions in the
 exact JSONL format expected by ``scripts/evaluate.py``.
 

@@ -170,7 +170,7 @@ python scripts/download_dataset.py --force
 Set `HF_TOKEN=hf_...` in `.env` (for gated models `llama31-8b`, `gemma2-9b`), then run:
 ```powershell
 python scripts/run_hf_local.py --all --batch-size 8 --quantization 4bit
-# Or with vLLM on Linux/Colab:
+# Or with vLLM on Linux:
 python scripts/run_hf_local.py --all --backend vllm --batch-size 32
 ```
 
