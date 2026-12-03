@@ -24,6 +24,16 @@ def download_gsm8k() -> "datasets.DatasetDict":
     return dataset
 
 
+def download_math500() -> "datasets.DatasetDict":
+    """Download the HuggingFaceH4/MATH-500 dataset."""
+    from datasets import load_dataset
+
+    print("Downloading MATH-500 dataset from Hugging Face...")
+    dataset = load_dataset("HuggingFaceH4/MATH-500")
+    print(f"Download complete. Splits: {list(dataset.keys())}")
+    return dataset
+
+
 def extract_gold_answer(answer_text: str) -> str:
     """Extract the gold answer from a GSM8K answer string.
     
@@ -93,6 +103,63 @@ def select_questions(
     return df, selected_indices
 
 
+def select_math500_questions(
+    test_split,
+    sample_size: int = 200,
+    random_seed: int = 42,
+) -> Tuple[pd.DataFrame, List[int]]:
+    """Select MATH-500 questions using deterministic level-stratified sampling."""
+    total = len(test_split)
+    if total < sample_size:
+        raise ValueError(
+            f"MATH-500 test split has only {total} questions, "
+            f"but {sample_size} were requested."
+        )
+
+    rng = random.Random(random_seed)
+    if sample_size == total:
+        selected_indices = list(range(total))
+    else:
+        by_level: Dict[int, List[int]] = {}
+        for idx in range(total):
+            lvl = int(test_split[idx].get("level", 0))
+            by_level.setdefault(lvl, []).append(idx)
+
+        raw_quotas = {
+            lvl: sample_size * len(idxs) / total
+            for lvl, idxs in by_level.items()
+        }
+        alloc = {lvl: int(q) for lvl, q in raw_quotas.items()}
+        remainder = sample_size - sum(alloc.values())
+        for lvl, _ in sorted(
+            raw_quotas.items(),
+            key=lambda kv: (kv[1] - alloc[kv[0]], len(by_level[kv[0]])),
+            reverse=True,
+        )[:remainder]:
+            alloc[lvl] += 1
+
+        selected_indices = []
+        for lvl in sorted(by_level.keys()):
+            selected_indices.extend(rng.sample(by_level[lvl], alloc[lvl]))
+        selected_indices = sorted(selected_indices)
+
+    records = []
+    for rank, idx in enumerate(selected_indices):
+        item = test_split[idx]
+        records.append({
+            "question_id": rank + 1,
+            "original_index": idx,
+            "unique_id": item.get("unique_id", f"math500_{idx}"),
+            "subject": item.get("subject", ""),
+            "level": int(item.get("level", 0)),
+            "question": item["problem"],
+            "full_answer": item.get("solution", ""),
+            "gold_answer": str(item["answer"]).strip(),
+        })
+
+    return pd.DataFrame(records), selected_indices
+
+
 def save_dataset(
     df: pd.DataFrame,
     selected_indices: List[int],
@@ -122,13 +189,15 @@ def save_dataset(
     metadata_path.parent.mkdir(parents=True, exist_ok=True)
     
     from datetime import datetime
+    ds_cfg = config.get("dataset", {})
     metadata = {
-        "source_dataset": "gsm8k",
-        "source_config": "main",
-        "split": "test",
+        "benchmark": config.get("experiment", {}).get("benchmark", "gsm8k"),
+        "source_dataset": ds_cfg.get("name", "gsm8k"),
+        "source_config": ds_cfg.get("config"),
+        "split": ds_cfg.get("split", "test"),
         "total_source_questions": None,  # Will be set by caller
         "selected_question_count": len(df),
-        "random_seed": config["dataset"]["random_seed"],
+        "random_seed": ds_cfg.get("random_seed", 42),
         "selection_date": datetime.now().isoformat(),
         "selected_indices": selected_indices,
     }

@@ -1,5 +1,6 @@
 """Configuration management for the inference budget study."""
 
+import copy
 import os
 import re
 from pathlib import Path
@@ -153,3 +154,48 @@ def configure_isolated_caches(cache_root: Optional[Path] = None) -> Path:
         os.environ.setdefault(env_key, str(path))
     os.environ.setdefault("PYTHONNOUSERSITE", "1")
     return root
+
+
+def apply_benchmark_config(
+    config: Dict[str, Any], benchmark: Optional[str] = None
+) -> Dict[str, Any]:
+    """Return a copy of ``config`` scoped to ``benchmark`` (e.g. 'gsm8k' or 'math500')."""
+    cfg = copy.deepcopy(config)
+    exp = cfg.setdefault("experiment", {})
+    bench_name = benchmark or exp.get("benchmark") or cfg.get("dataset", {}).get("name") or "gsm8k"
+    exp["benchmark"] = bench_name
+
+    benchmarks = cfg.get("benchmarks", {})
+    if bench_name not in benchmarks:
+        if bench_name == "gsm8k" and not benchmarks:
+            return cfg
+        available = ", ".join(sorted(benchmarks.keys())) if benchmarks else "none configured"
+        raise ValueError(f"Unknown benchmark '{bench_name}'. Available: {available}")
+
+    b = benchmarks[bench_name]
+    ds = cfg.setdefault("dataset", {})
+    ds["name"] = b.get("dataset_name", bench_name)
+    ds["config"] = b.get("dataset_config")
+    ds["split"] = b.get("split", ds.get("split", "test"))
+    ds["sample_size"] = b.get("sample_size", ds.get("sample_size", 200))
+    ds["answer_mode"] = b.get("answer_mode", "numeric")
+
+    if b.get("max_tokens") is not None:
+        cfg.setdefault("generation", {})["max_tokens"] = int(b["max_tokens"])
+
+    paths = cfg.setdefault("paths", {})
+    for key in (
+        "prompt_template",
+        "dataset_processed",
+        "dataset_metadata",
+        "results_raw",
+        "results_parsed",
+        "results_final",
+        "results_analysis",
+        "figures",
+        "results_summary_md",
+    ):
+        if key in b and b[key] is not None:
+            paths[key] = b[key]
+
+    return cfg

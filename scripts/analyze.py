@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import pandas as pd
 
-from src.inference_budget.config import load_config, resolve_path
+from src.inference_budget.config import apply_benchmark_config, load_config, resolve_path
 from src.inference_budget.evaluation import compute_accuracy, compute_token_summary
 from src.inference_budget.analysis import (
     bootstrap_accuracy_ci,
@@ -120,13 +120,19 @@ def main():
         help="Analyze a specific model from config.yaml.",
     )
     parser.add_argument(
+        "--benchmark",
+        type=str,
+        default="gsm8k",
+        help="Benchmark key from config.yaml (default: gsm8k; e.g. math500).",
+    )
+    parser.add_argument(
         "--all-models",
         action="store_true",
         help="Analyze all evaluated models and generate multi-model comparison plots.",
     )
     args = parser.parse_args()
 
-    config = load_config()
+    config = apply_benchmark_config(load_config(), args.benchmark)
     final_dir = resolve_path(config["paths"]["results_final"]).parent
 
     if args.all_models:
@@ -215,7 +221,14 @@ def main():
         with open(analysis_dir / "multi_model_summary.json", "w", encoding="utf-8") as f:
             json.dump(multi_json, f, indent=2)
 
-        update_multi_model_summary_md(combined_df, combined_gains_df, paired_models_df)
+        update_multi_model_summary_md(
+            combined_df,
+            combined_gains_df,
+            paired_models_df,
+            summary_path=resolve_path(
+                config["paths"].get("results_summary_md", "reports/results_summary.md")
+            ),
+        )
         print(f"\nMulti-model analysis complete! Figures: {figures_dir}, Summary: {analysis_dir}")
         return
 
@@ -273,9 +286,10 @@ def update_multi_model_summary_md(
     combined_df: pd.DataFrame,
     combined_gains_df: Optional[pd.DataFrame] = None,
     paired_models_df: Optional[pd.DataFrame] = None,
+    summary_path: Optional[Path] = None,
 ):
-    """Write cross-model comparison, paired transition, and model comparison tables to reports/results_summary.md."""
-    report_path = resolve_path("reports/results_summary.md")
+    """Write cross-model comparison, paired transition, and model comparison tables to markdown."""
+    report_path = summary_path or resolve_path("reports/results_summary.md")
     lines = [
         "# Multi-Model Results Summary\n",
         "*Generated automatically by analyze.py --all-models*\n",

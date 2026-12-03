@@ -16,7 +16,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src.inference_budget.config import load_config, resolve_path
+from src.inference_budget.config import apply_benchmark_config, load_config, resolve_path
 from src.inference_budget.dataset import load_processed_dataset
 from src.inference_budget.evaluation import (
     parse_sheshnag_results,
@@ -120,6 +120,12 @@ def main():
         help="Evaluate all configured models whose raw results JSONL exists.",
     )
     parser.add_argument(
+        "--benchmark",
+        type=str,
+        default="gsm8k",
+        help="Benchmark key from config.yaml (default: gsm8k; e.g. math500).",
+    )
+    parser.add_argument(
         "--allow-incomplete",
         action="store_true",
         default=False,
@@ -127,7 +133,7 @@ def main():
     )
     args = parser.parse_args()
 
-    config = load_config()
+    config = apply_benchmark_config(load_config(), args.benchmark)
     dataset = load_processed_dataset(config)
     print(f"Loaded {len(dataset)} questions")
 

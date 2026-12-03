@@ -24,13 +24,15 @@ from src.inference_budget.analysis import (
     create_multi_model_marginal_gain_plot,
     paired_comparison_test,
 )
-from src.inference_budget.config import configure_isolated_caches, load_config
+from src.inference_budget.config import apply_benchmark_config, configure_isolated_caches, load_config
+from src.inference_budget.dataset import select_math500_questions
 from src.inference_budget.evaluation import (
     compute_accuracy,
     compute_token_summary,
     parse_sheshnag_results,
     run_evaluation,
 )
+from src.inference_budget.parsing import answers_match, extract_model_answer, normalize_math_answer
 
 
 class TestHFRunnerHelpers:
@@ -212,4 +214,78 @@ class TestMultiOrderingAndPairedStats:
         )
         assert len(pairwise) == 2
         assert list(pairwise["N"]) == [1, 3]
+
+
+class TestMath500Support:
+    """Tests for MATH-500 benchmark config, dataset sampling, LaTeX parsing, and evaluation."""
+
+    def test_apply_benchmark_config_math500(self):
+        base = load_config()
+        m_cfg = apply_benchmark_config(base, "math500")
+        assert base["dataset"]["name"] == "gsm8k"  # original untouched
+        assert m_cfg["experiment"]["benchmark"] == "math500"
+        assert m_cfg["dataset"]["answer_mode"] == "math"
+        assert m_cfg["generation"]["max_tokens"] == 2048
+        assert "math500_test_200.csv" in m_cfg["paths"]["dataset_processed"]
+
+    def test_select_math500_stratified(self):
+        fake_split = [
+            {
+                "problem": f"P{i}",
+                "solution": f"S{i}",
+                "answer": str(i),
+                "subject": "Algebra",
+                "level": (i % 5) + 1,
+                "unique_id": f"id_{i}",
+            }
+            for i in range(50)
+        ]
+        df, idxs = select_math500_questions(fake_split, sample_size=20, random_seed=42)
+        assert len(df) == 20
+        assert len(idxs) == 20
+        assert dict(df["level"].value_counts()) == {1: 4, 2: 4, 3: 4, 4: 4, 5: 4}
+
+    def test_math_latex_parsing_and_matching(self):
+        assert answers_match(r"\left( 3, \frac{\pi}{2} \right)", r"(3, \frac{\pi}{2})", mode="math")
+        assert answers_match(r"\dfrac{1}{2}", "0.5", mode="math")
+        assert answers_match(r"\frac12", r"\frac{2}{4}", mode="math")
+        assert answers_match(r"45^{\circ}", "45", mode="math")
+        assert not answers_match("1/2", "0.5", mode="numeric")
+
+        ans, method = extract_model_answer("Step 1...\n\\boxed{\\frac{3}{4}}", mode="math")
+        assert ans == r"\frac{3}{4}"
+        assert method == "BOXED"
+
+    def test_math500_parse_and_evaluate(self, tmp_path):
+        raw_path = tmp_path / "math500_results.jsonl"
+        lines = []
+        for g in (1, 2):
+            rec = format_result_record(
+                custom_id=f"math500_q000001_g{g:04d}",
+                model_id="qwen2.5:7b",
+                content=r"Reasoning...\nFINAL_ANSWER: \left(3, \frac{\pi}{2}\right)",
+                finish_reason="stop",
+                prompt_tokens=80,
+                completion_tokens=120,
+            )
+            lines.append(json.dumps(rec))
+        raw_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+        cfg = {
+            "dataset": {"sample_size": 1, "answer_mode": "math"},
+            "experiment": {
+                "generations_per_question": 2,
+                "inference_budgets": [1, 2],
+                "shuffle_seed": 42,
+                "n_orderings": 4,
+            },
+        }
+        parsed = parse_sheshnag_results(raw_path, cfg)
+        assert list(parsed["question_id"]) == [1, 1]
+        assert bool(parsed["parse_success"].all())
+
+        ds = pd.DataFrame([{"question_id": 1, "question": "Q1", "gold_answer": r"(3, \dfrac{\pi}{2})"}])
+        _, long_df = run_evaluation(parsed, ds, cfg)
+        summary = compute_accuracy(long_df)
+        assert (summary["accuracy"] == 1.0).all()
 

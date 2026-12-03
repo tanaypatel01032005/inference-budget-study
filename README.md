@@ -183,6 +183,28 @@ python scripts/analyze.py --all-models
 
 All individual and multi-model CSVs, JSON summaries, PNG figures, and `reports/results_summary.md` will be regenerated deterministically from `results/raw/`.
 
+### 6. Run Harder Competition-Math Extension (`MATH-500`)
+
+The repository also includes a stratified 200-problem sample from `HuggingFaceH4/MATH-500` (`data/processed/math500_test_200.csv`, balanced across difficulty Levels 1–5 and all 7 subjects) with LaTeX/fraction normalization (`answer_mode: math`, `max_tokens: 2048`) and isolated outputs under `results/math500/`.
+
+Run on your GPU machine (e.g., RTX 4060 with Ollama):
+
+```powershell
+# Dataset is already committed; to regenerate:
+python scripts/download_dataset.py --benchmark math500 --force
+
+# Generate 20 completions/question across all 5 models (run gemma2:9b with --workers 1 on 8 GB VRAM):
+python scripts/run_ollama.py --benchmark math500 --model qwen25-7b --workers 4
+python scripts/run_ollama.py --benchmark math500 --model phi4-mini --workers 4
+python scripts/run_ollama.py --benchmark math500 --model llama31-8b --workers 4
+python scripts/run_ollama.py --benchmark math500 --model mistral-7b --workers 4
+python scripts/run_ollama.py --benchmark math500 --model gemma2-9b --workers 1
+
+# Evaluate & generate paired tests + all plots (outputs in results/math500/ & reports/math500_results_summary.md):
+python scripts/evaluate.py --benchmark math500 --all-models
+python scripts/analyze.py --benchmark math500 --all-models
+```
+
 ---
 
 ## Repository Structure
@@ -198,8 +220,10 @@ inference-budget-study/
 ├── prompts/
 │   └── math_reasoning.txt             # Fixed mathematical reasoning prompt template
 ├── data/
-│   ├── processed/gsm8k_test_200.csv   # Frozen 200-question GSM8K sample (seed=42)
-│   └── metadata/dataset_metadata.json # Dataset sampling metadata
+│   ├── processed/
+│   │   ├── gsm8k_test_200.csv         # Frozen 200-question GSM8K sample (seed=42)
+│   │   └── math500_test_200.csv       # Frozen stratified 200-question MATH-500 sample (Levels 1-5)
+│   └── metadata/                      # Dataset selection metadata (GSM8K & MATH-500)
 ├── src/inference_budget/
 │   ├── config.py                      # Config, env loader, isolated cache configuration
 │   ├── dataset.py                     # GSM8K loader, question sampler, gold answer parser
@@ -217,7 +241,7 @@ inference-budget-study/
 │   ├── evaluate.py                    # Single or multi-model evaluation CLI
 │   ├── analyze.py                     # Single or multi-model CI & plotting CLI
 │   └── run_mock.py                    # Offline pipeline smoke simulator
-├── tests/                             # Unit & integration test suite (85 tests)
+├── tests/                             # Unit & integration test suite (89 tests)
 ├── results/
 │   ├── raw/                           # Raw JSONL completions per model
 │   ├── parsed/                        # Parsed answers per model

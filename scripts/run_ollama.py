@@ -30,6 +30,7 @@ from scripts.run_hf_local import (
     resolve_models,
 )
 from src.inference_budget.config import (
+    apply_benchmark_config,
     configure_isolated_caches,
     get_generation_params,
     load_config,
@@ -156,6 +157,12 @@ def main():
         help="Optional generations per question override.",
     )
     parser.add_argument(
+        "--benchmark",
+        type=str,
+        default="gsm8k",
+        help="Benchmark key from config.yaml (default: gsm8k; e.g. math500).",
+    )
+    parser.add_argument(
         "--output",
         type=str,
         default=None,
@@ -165,7 +172,7 @@ def main():
 
     configure_isolated_caches()
     load_env()
-    config = load_config()
+    config = apply_benchmark_config(load_config(), args.benchmark)
     models = resolve_models(config, args.model, args.all)
 
     if args.output and len(models) > 1:
@@ -178,14 +185,18 @@ def main():
     n_generations = args.generations or config["experiment"]["generations_per_question"]
     template = load_prompt_template(config)
     gen_params = get_generation_params(config)
+    raw_dir = resolve_path(config["paths"]["results_raw"]).parent
+    bench_prefix = config["experiment"]["benchmark"]
 
     for entry in models:
         name = entry["name"]
         ollama_tag = resolve_ollama_tag(entry)
-        output_path = Path(args.output) if args.output else resolve_path(f"results/raw/{name}_results.jsonl")
+        output_path = Path(args.output) if args.output else raw_dir / f"{name}_results.jsonl"
 
         completed_ids = load_completed_ids(output_path)
-        pending = build_pending_items(dataset, template, n_generations, completed_ids)
+        pending = build_pending_items(
+            dataset, template, n_generations, completed_ids, prefix=bench_prefix
+        )
 
         print("=" * 60)
         print(f"Model:      {name} (ollama: {ollama_tag})")

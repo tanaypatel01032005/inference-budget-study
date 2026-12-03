@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import pandas as pd
 
 from .config import load_config, resolve_path
-from .parsing import extract_model_answer, normalize_answer, answers_match
+from .parsing import extract_model_answer, normalize_answer, normalize_for_mode, answers_match
 from .voting import evaluate_at_n
 
 
@@ -62,7 +62,7 @@ def parse_sheshnag_results(
             custom_id = result.get("custom_id", "")
             
             # Map only by custom_id (bad IDs -> question_id=-1)
-            match = re.match(r'^gsm8k_q(\d+)_g(\d+)$', custom_id) if custom_id else None
+            match = re.match(r'^[a-z0-9_]+_q(\d+)_g(\d+)$', custom_id) if custom_id else None
             if match:
                 question_id = int(match.group(1))
                 generation_id = int(match.group(2))
@@ -102,11 +102,12 @@ def parse_sheshnag_results(
             parse_success = False
             usage = {}
             
+            answer_mode = (config or {}).get("dataset", {}).get("answer_mode", "numeric")
             if request_ok and isinstance(response_body, dict):
                 choices = response_body.get("choices", [])
                 if choices and isinstance(choices, list) and isinstance(choices[0], dict):
                     raw_response = choices[0].get("message", {}).get("content", "") or ""
-                parsed_answer, extraction_method = extract_model_answer(raw_response)
+                parsed_answer, extraction_method = extract_model_answer(raw_response, mode=answer_mode)
                 parse_success = parsed_answer is not None
                 usage = response_body.get("usage", {}) or {}
             
@@ -262,6 +263,7 @@ def run_evaluation(
 
     budgets = config["experiment"]["inference_budgets"]
     shuffle_seed = config["experiment"]["shuffle_seed"]
+    answer_mode = config.get("dataset", {}).get("answer_mode", "numeric")
     effective_orderings = int(
         n_orderings if n_orderings is not None else config["experiment"].get("n_orderings", 1)
     )
@@ -279,7 +281,7 @@ def run_evaluation(
 
     for _, q_row in dataset_df.iterrows():
         q_id = int(q_row["question_id"])
-        gold = normalize_answer(str(q_row["gold_answer"]))
+        gold = normalize_for_mode(str(q_row["gold_answer"]), mode=answer_mode)
 
         q_gens = generations_df[
             generations_df["question_id"] == q_id
@@ -344,7 +346,7 @@ def run_evaluation(
 
             if effective_orderings == 1:
                 prefix = first_perm[:eff_n]
-                correct_val: Any = bool(answers_match(rep_pred, gold))
+                correct_val: Any = bool(answers_match(rep_pred, gold, mode=answer_mode))
                 valid_val: Any = rep_valid
                 votes_val: Any = rep_votes
                 avg_prompt = float(sum(prompt_toks[i] for i in prefix))
@@ -353,7 +355,7 @@ def run_evaluation(
             elif n == 1:
                 # Exact pass@1 expectation across all m_gens completions (order-free).
                 correct_val = sum(
-                    1.0 for a in answers_base if answers_match(a, gold)
+                    1.0 for a in answers_base if answers_match(a, gold, mode=answer_mode)
                 ) / m_gens
                 valid_val = sum(1.0 for a in answers_base if a is not None) / m_gens
                 votes_val = valid_val
@@ -370,7 +372,7 @@ def run_evaluation(
                 for perm in permutations:
                     perm_answers = [answers_base[i] for i in perm]
                     pred, v_cnt, v_valid, _ = evaluate_at_n(perm_answers, n)
-                    if answers_match(pred, gold):
+                    if answers_match(pred, gold, mode=answer_mode):
                         correct_sum += 1.0
                     valid_sum += v_valid
                     votes_sum += v_cnt

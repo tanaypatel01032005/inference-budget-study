@@ -23,6 +23,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.inference_budget.config import (
+    apply_benchmark_config,
     configure_isolated_caches,
     get_generation_params,
     load_config,
@@ -80,6 +81,7 @@ def build_pending_items(
     template: str,
     n_generations: int,
     completed_ids: Set[str],
+    prefix: str = "gsm8k",
 ) -> List[Tuple[str, str]]:
     """Build ordered (custom_id, prompt_text) pairs skipping completed IDs."""
     pending: List[Tuple[str, str]] = []
@@ -87,7 +89,7 @@ def build_pending_items(
         q_id = int(row["question_id"])
         prompt = format_prompt(template, row["question"])
         for g_id in range(1, n_generations + 1):
-            custom_id = f"gsm8k_q{q_id:06d}_g{g_id:04d}"
+            custom_id = f"{prefix}_q{q_id:06d}_g{g_id:04d}"
             if custom_id not in completed_ids:
                 pending.append((custom_id, prompt))
     return pending
@@ -347,6 +349,12 @@ def main():
         help="Optional custom output JSONL path (only valid for single-model runs).",
     )
     parser.add_argument(
+        "--benchmark",
+        type=str,
+        default="gsm8k",
+        help="Benchmark key from config.yaml (default: gsm8k; e.g. math500).",
+    )
+    parser.add_argument(
         "--trust-remote-code",
         action="store_true",
         help="Allow custom modeling code from Hugging Face repositories.",
@@ -355,7 +363,7 @@ def main():
 
     configure_isolated_caches()
     load_env()
-    config = load_config()
+    config = apply_benchmark_config(load_config(), args.benchmark)
     models = resolve_models(config, args.model, args.all)
 
     if args.output and len(models) > 1:
@@ -368,14 +376,18 @@ def main():
     n_generations = args.generations or config["experiment"]["generations_per_question"]
     template = load_prompt_template(config)
     gen_params = get_generation_params(config)
+    raw_dir = resolve_path(config["paths"]["results_raw"]).parent
+    bench_prefix = config["experiment"]["benchmark"]
 
     for entry in models:
         name = entry["name"]
         repo_id = entry["repo_id"]
-        output_path = Path(args.output) if args.output else resolve_path(f"results/raw/{name}_results.jsonl")
+        output_path = Path(args.output) if args.output else raw_dir / f"{name}_results.jsonl"
 
         completed_ids = load_completed_ids(output_path)
-        pending = build_pending_items(dataset, template, n_generations, completed_ids)
+        pending = build_pending_items(
+            dataset, template, n_generations, completed_ids, prefix=bench_prefix
+        )
 
         print("=" * 60)
         print(f"Model:      {name} ({repo_id})")
