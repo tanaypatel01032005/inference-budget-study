@@ -1,127 +1,166 @@
 # Inference Budget Study
 
-> **A systematic empirical study investigating inference-time computation vs. reasoning quality: How many sampled generations are enough?**
+> **Does generating more answers make an LLM better at math—and when does extra compute stop paying off?**  
+> A controlled multi-model empirical study of inference-time scaling (self-consistency / majority voting) across **5 independent model families** on GSM8K.
 
 ---
 
 ## Research Question
 
-> **How does increasing the number of independent generations affect the accuracy of a language model on mathematical reasoning, and at what point do additional generations provide diminishing returns?**
+> **How does increasing the number of independent generations ($N$) affect mathematical reasoning accuracy, and at what budget does additional inference compute hit diminishing returns?**
 
 ---
 
-## Experiment at a Glance
+## Key Results (200 Questions × 20 Generations × 5 Models = 20,000 Completions)
 
-| Parameter | Specification |
-|:---|:---|
-| **Benchmark** | GSM8K (`main`, official `test` split) |
-| **Questions** | Exactly 1,000 questions (randomly sampled with seed `42`) |
-| **Generations / Question** | 50 independent completions |
-| **Total Workload** | 50,000 Sheshnag batch requests |
-| **Inference Budgets ($N$)** | $N \in \{1, 3, 5, 10, 20, 50\}$ |
-| **Aggregation Rule** | Deterministic plurality/majority voting over normalized answers |
-| **Primary Metric** | Exact-answer accuracy (%) |
-| **Secondary Metric** | Marginal accuracy gain per additional generation |
-| **Statistical Rigor** | 95% bootstrap confidence intervals (10,000 resamples, question-level) |
+| Model | Family | Params | Parse Rate | $N=1$ | $N=3$ | $N=5$ | $N=10$ | $N=20$ | Total Gain ($N=1 \to 20$) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `phi4-mini` | Phi-4 (Microsoft) | 3.8B | 99.9% | **93.00%** | **95.00%** | 95.00% | **96.50%** | 95.50% | +2.50 pp |
+| `qwen25-7b` | Qwen 2.5 (Alibaba) | 7.6B | 100.0% | 90.50% | 94.00% | **96.00%** | 96.00% | **96.00%** | +5.50 pp |
+| `gemma2-9b` | Gemma 2 (Google) | 9.2B | 99.9% | 91.50% | 93.00% | 94.00% | 93.50% | 93.50% | +2.00 pp |
+| `llama31-8b` | Llama 3.1 (Meta) | 8.0B | 98.3% | 86.50% | 92.50% | 93.50% | 94.00% | 95.50% | +9.00 pp |
+| `ministral-8b` | Ministral (Mistral AI) | 8.0B | 99.9% | 50.00% | 56.50% | 65.00% | 70.50% | **77.00%** | **+27.00 pp** |
+
+### Main Takeaways
+1. **Diminishing returns depend on baseline accuracy:**
+   - **Strong models (>90% at $N=1$)** (`phi4-mini`, `qwen25-7b`, `gemma2-9b`) saturate by **$N=5$–$10$** (~94%–96.5%). Spending 2×–4× more compute past $N=5$ yields ~0% additional accuracy.
+   - **Mid-baseline models (`llama31-8b` at 86.5%)** gain **+9.00 pp** by $N=20$ (**95.50%**), catching `phi4-mini` (`95.50%`) and surpassing `gemma2-9b` (`93.50%`).
+   - **Lower-baseline models (`ministral-8b` at 50.0%)** gain **+27.00 pp** by $N=20$ (**77.00%**) and are still climbing steeply.
+2. **Pretraining quality outweighs raw parameter count:** `phi4-mini` (3.8B) outperforms `gemma2-9b` (9.2B) and `ministral-8b` (8.0B) across every budget $N$.
+
+Charts and tables are stored in `results/analysis/` (`figures/multi_model_comparison.png`, `figures/multi_model_marginal_gain.png`, `multi_model_summary.csv`, `multi_model_summary.json`) and [reports/results_summary.md](reports/results_summary.md).
 
 ---
 
-## Pipeline Workflow
+## Experimental Design
+
+| Parameter | Value | Notes |
+|---|---|---|
+| **Benchmark** | GSM8K (`main`, `test` split) | Grade-school math word problems |
+| **Sample Size** | `200` questions | Sampled without replacement (`random_seed: 42`) |
+| **Generations / Question** | `20` independent completions | `4,000` completions per model (`20,000` total) |
+| **Evaluated Budgets ($N$)** | `[1, 3, 5, 10, 20]` | Derived from a single shuffled pool (`shuffle_seed: 42 + question_id`) |
+| **Sampling Settings** | `temperature: 0.7`, `top_p: 1.0`, `max_tokens: 1024` | Identical across all 5 models |
+| **Prompt Template** | [prompts/math_reasoning.txt](prompts/math_reasoning.txt) | Zero-shot step-by-step reasoning ending with `FINAL_ANSWER: <answer>` |
+| **Aggregation** | Plurality / majority voting | Deterministic earliest-occurrence tie-breaker |
+| **Uncertainty** | 95% bootstrap confidence intervals | `10,000` question-level resamples (`bootstrap_seed: 42`) |
+
+### Models Evaluated (5 Distinct Families)
+
+| Config Name | Hugging Face Repo | Ollama Tag | Family | Params |
+|---|---|---|---|---:|
+| `qwen25-7b` | `Qwen/Qwen2.5-7B-Instruct` | `qwen2.5:7b` | Qwen 2.5 (Alibaba) | 7.6B |
+| `llama31-8b` | `meta-llama/Llama-3.1-8B-Instruct` | `llama3.1:8b` | Llama 3.1 (Meta) | 8.0B |
+| `gemma2-9b` | `google/gemma-2-9b-it` | `gemma2:9b` | Gemma 2 (Google) | 9.2B |
+| `phi4-mini` | `microsoft/Phi-4-mini-instruct` | `phi4-mini` | Phi-4 (Microsoft) | 3.8B |
+| `ministral-8b` | `mistralai/Ministral-8B-Instruct-2410` | `ministral-3:8b` | Ministral (Mistral AI) | 8.0B |
+
+---
+
+## Pipeline Overview
 
 ```text
 GSM8K Test Split (1,319 questions)
-  │
-  ▼  (Random sample without replacement, seed=42)
-Fixed 1,000-Question Dataset (data/processed/gsm8k_test_1000.csv)
-  │
-  ▼  (50 independent requests per question, n=1, prompt template)
-50,000 Sheshnag Batch Requests (batch/generated/sheshnag_batch.jsonl)
-  │
-  ▼  (Upload & Poll Sheshnag OpenAI-compatible Batch API)
-Raw Completions (results/raw/sheshnag_results.jsonl)
-  │
-  ▼  (Multi-method answer parsing & mathematical normalization)
-Parsed Generations (results/parsed/generations.csv)
-  │
-  ▼  (Deterministic shuffle seed=42+q_id, plurality voting at N=1,3,5,10,20,50)
-Evaluation Tables (results/final/evaluation.csv & evaluation_long.csv)
-  │
-  ▼  (Bootstrap CIs, marginal gain deltas, publication figures)
-Analysis & Plots (results/analysis/ & reports/results_summary.md)
+  │  (random sample, seed=42)
+  ▼
+data/processed/gsm8k_test_200.csv (200 questions)
+  │  (20 independent stochastic generations/question via Ollama or Hugging Face)
+  ▼
+results/raw/<model>_results.jsonl (4,000 completions/model)
+  │  (answer extraction, normalization, integrity checks)
+  ▼
+results/parsed/<model>_generations.csv
+  │  (seeded shuffle seed=42+q_id, majority vote at N=1,3,5,10,20)
+  ▼
+results/final/<model>_evaluation.csv & _evaluation_long.csv
+  │  (10,000x bootstrap CIs, marginal gains, comparison figures)
+  ▼
+results/analysis/ & reports/results_summary.md
 ```
 
 ---
 
-## Quickstart
+## Reproducibility Guide
 
-### 1. Environment Setup
+Everything needed to reproduce the environment, dataset, inference runs, evaluation, and figures is contained inside this repository. All caches (`HF_HOME`, `TORCH_HOME`, `PIP_CACHE_DIR`, `MPLCONFIGDIR`, temp files) are automatically pinned inside `.cache/` so nothing leaks outside the project directory.
 
+### 1. Create an Isolated Environment
+
+**Windows (PowerShell):**
 ```powershell
-# Create and activate virtual environment
-python -m venv venv
-.\venv\Scripts\activate
-
-# Install dependencies
-pip install -r requirements.txt
+git clone https://github.com/tanaypatel01032005/inference-budget-study.git
+cd inference-budget-study
+powershell -ExecutionPolicy Bypass -File scripts/setup_isolated_env.ps1
+.\venv\Scripts\Activate.ps1
+$env:PYTHONNOUSERSITE = "1"
 ```
 
-### 2. Verify Local Pipeline (Offline Mock Mode)
+**Linux / WSL2:**
+```bash
+git clone https://github.com/tanaypatel01032005/inference-budget-study.git
+cd inference-budget-study
+bash scripts/setup_isolated_env.sh
+source venv/bin/activate
+export PYTHONNOUSERSITE=1
+```
 
-Run the full pipeline using simulated completions without needing Sheshnag access:
+### 2. Verify Installation Offline (Tests & Mock Run)
 
 ```powershell
-# Run unit tests
-pytest tests/ -v
-
-# Run end-to-end mock run
-python scripts/run_mock.py
+pytest -q
+python scripts/run_mock.py --questions 20 --generations 50
 ```
 
 ### 3. Prepare Dataset
 
+The frozen 200-question sample is already committed at `data/processed/gsm8k_test_200.csv` with its seed record in `data/metadata/dataset_metadata.json`. To regenerate it from Hugging Face `gsm8k`:
+
 ```powershell
-python scripts/download_dataset.py
+python scripts/download_dataset.py --force
 ```
 
-This downloads GSM8K and writes `data/processed/gsm8k_test_1000.csv` and `data/metadata/dataset_metadata.json`.
+### 4. Generate Model Completions (Choose Backend)
 
----
+#### Option A — Local GPU via Ollama (Recommended for 8 GB GPUs like RTX 4060)
 
-## Sheshnag Setup Tomorrow
+1. Start an isolated Ollama server in Terminal 1:
+   ```powershell
+   $env:OLLAMA_MODELS = "$PWD\.cache\ollama"
+   $env:OLLAMA_NUM_PARALLEL = "4"
+   ollama serve
+   ```
+2. Pull models and run in Terminal 2 (use `--workers 2` / `OLLAMA_NUM_PARALLEL=2` or `1` for `gemma2:9b` on 8 GB VRAM; every run auto-resumes if interrupted):
+   ```powershell
+   ollama pull qwen2.5:7b
+   ollama pull phi4-mini
+   ollama pull llama3.1:8b
+   ollama pull ministral-3:8b
+   ollama pull gemma2:9b
 
-When Sheshnag access is granted, only three values need to be configured in `.env`:
+   python scripts/run_ollama.py --model qwen25-7b --workers 4
+   python scripts/run_ollama.py --model phi4-mini --workers 4
+   python scripts/run_ollama.py --model llama31-8b --workers 4
+   python scripts/run_ollama.py --model ministral-8b --workers 4
+   python scripts/run_ollama.py --model gemma2-9b --workers 1
+   ```
 
-```dotenv
-SHESHNAG_BASE_URL=https://<sheshnag-deployment-host>/v1
-SHESHNAG_API_KEY=<your-personal-api-key>
-SHESHNAG_MODEL_ID=<model-id-from-catalogue>
+#### Option B — Direct Hugging Face (`transformers` 4-bit or `vllm`)
+
+Set `HF_TOKEN=hf_...` in `.env` (for gated models `llama31-8b`, `gemma2-9b`, `ministral-8b`), then run:
+```powershell
+python scripts/run_hf_local.py --all --batch-size 8 --quantization 4bit
+# Or with vLLM on Linux/Colab:
+python scripts/run_hf_local.py --all --backend vllm --batch-size 32
 ```
 
-### Live Run Commands:
+### 5. Evaluate & Generate Figures
 
-1. **Check available models**:
-   ```powershell
-   python scripts/submit_sheshnag.py --check-models
-   ```
-2. **Generate the 50,000 JSONL batch**:
-   ```powershell
-   python scripts/create_batch.py
-   ```
-3. **Validate batch integrity**:
-   ```powershell
-   python scripts/validate_batch.py
-   ```
-4. **Submit and monitor**:
-   ```powershell
-   python scripts/submit_sheshnag.py
-   ```
-5. **Evaluate & analyze results**:
-   ```powershell
-   python scripts/evaluate.py
-   python scripts/analyze.py
-   ```
+```powershell
+python scripts/evaluate.py --all-models
+python scripts/analyze.py --all-models
+```
 
-Refer to `SHESHNAG_HANDOFF.txt` for the complete operator guide.
+All individual and multi-model CSVs, JSON summaries, PNG figures, and `reports/results_summary.md` will be regenerated deterministically from `results/raw/`.
 
 ---
 
@@ -129,69 +168,42 @@ Refer to `SHESHNAG_HANDOFF.txt` for the complete operator guide.
 
 ```text
 inference-budget-study/
-│
-├── README.md                      # Overview and instructions
-├── SHESHNAG_HANDOFF.txt           # Operator handoff guide for Sheshnag execution
-├── REPRODUCIBILITY.md             # Detailed reproducibility specifications
-├── requirements.txt               # Pinned dependencies
-├── .env.example                   # Environment variable template
-├── .gitignore                     # Git ignore rules
-│
+├── README.md                          # Project overview, results, and reproducibility guide
+├── requirements.txt                   # Core Python dependencies
+├── pytest.ini                         # Pytest configuration (local temp dir)
+├── .env.example                       # Environment template (HF_TOKEN)
 ├── config/
-│   └── config.yaml                # Centralized hyperparameters & filepaths
-│
+│   └── config.yaml                    # Hyperparameters, seeds, models, and paths
 ├── prompts/
-│   └── math_reasoning.txt         # Fixed mathematical reasoning prompt template
-│
+│   └── math_reasoning.txt             # Fixed mathematical reasoning prompt template
 ├── data/
-│   ├── raw/                       # Staging for raw downloads
-│   ├── processed/                 # Processed 1,000-question GSM8K sample
-│   └── metadata/                  # Dataset sampling metadata & random seed record
-│
-├── batch/
-│   ├── generated/                 # 50,000-line JSONL batch file for Sheshnag
-│   └── results/                   # Sheshnag batch job metadata and status receipts
-│
-├── src/
-│   └── inference_budget/
-│       ├── __init__.py            # Package root
-│       ├── config.py              # Configuration & environment variable loaders
-│       ├── dataset.py             # GSM8K loader, question selector, gold parser
-│       ├── prompting.py           # Prompt template renderer
-│       ├── parsing.py             # Multi-strategy answer extractor & normalizer
-│       ├── voting.py              # Deterministic plurality voter & tie-breaker
-│       ├── batch.py               # Batch request builder & strict validator
-│       ├── sheshnag.py            # OpenAI-compatible Batch API client
-│       ├── evaluation.py          # Multi-budget evaluation engine
-│       └── analysis.py            # Bootstrap CIs, marginal gain analysis, plots
-│
+│   ├── processed/gsm8k_test_200.csv   # Frozen 200-question GSM8K sample (seed=42)
+│   └── metadata/dataset_metadata.json # Dataset sampling metadata
+├── src/inference_budget/
+│   ├── config.py                      # Config, env loader, isolated cache configuration
+│   ├── dataset.py                     # GSM8K loader, question sampler, gold answer parser
+│   ├── prompting.py                   # Prompt template loader and formatter
+│   ├── parsing.py                     # Answer extraction and numerical normalization
+│   ├── voting.py                      # Deterministic plurality voting and tie-breaking
+│   ├── evaluation.py                  # Integrity checks, seeded shuffle, multi-N evaluation
+│   └── analysis.py                    # Bootstrap CIs, marginal gains, single/multi-model plots
 ├── scripts/
-│   ├── download_dataset.py        # Downloads & samples GSM8K test set
-│   ├── create_batch.py            # Generates the 50,000-request JSONL batch
-│   ├── validate_batch.py          # Validates batch size, structure, parameters
-│   ├── submit_sheshnag.py         # Submits, polls, and monitors Sheshnag batch
-│   ├── download_results.py        # Downloads completed batch results
-│   ├── evaluate.py                # Parses answers and computes accuracy across N
-│   ├── analyze.py                 # Produces CIs, marginal gain tables, and plots
-│   └── run_mock.py                # Standalone offline pipeline simulator
-│
-├── tests/
-│   ├── __init__.py
-│   ├── test_parsing.py            # Unit tests for normalization and extraction
-│   ├── test_voting.py             # Unit tests for voting and tie-breaking
-│   ├── test_dataset.py            # Unit tests for gold answer extraction
-│   ├── test_batch.py              # Unit tests for batch generator & validator
-│   └── test_evaluation.py         # Unit tests for accuracy calculation & budgets
-│
+│   ├── setup_isolated_env.ps1         # Isolated Windows venv + CUDA setup
+│   ├── setup_isolated_env.sh          # Isolated Linux/WSL venv setup
+│   ├── download_dataset.py            # GSM8K sampler
+│   ├── run_ollama.py                  # Concurrent resumable Ollama runner
+│   ├── run_hf_local.py                # Resumable Hugging Face (transformers/vLLM) runner
+│   ├── evaluate.py                    # Single or multi-model evaluation CLI
+│   ├── analyze.py                     # Single or multi-model CI & plotting CLI
+│   └── run_mock.py                    # Offline pipeline smoke simulator
+├── tests/                             # Unit & integration test suite (83 tests)
 ├── results/
-│   ├── raw/                       # Raw downloaded JSONL results from Sheshnag
-│   ├── parsed/                    # Structured CSV of extracted model answers
-│   ├── final/                     # Wide & long evaluation CSVs
-│   ├── analysis/                  # Summary CSVs, JSON, and publication figures
-│   └── mock/                      # Outputs from offline mock test suite
-│
+│   ├── raw/                           # Raw JSONL completions per model
+│   ├── parsed/                        # Parsed answers per model
+│   ├── final/                         # Wide & long evaluation tables
+│   └── analysis/                      # Summary CSVs, JSONs, and figures/
 └── reports/
-    ├── research_report.md         # Full scientific research paper
-    ├── methodology.md             # Formal methodology documentation
-    └── results_summary.md         # Empirical results and marginal gain tables
+    ├── methodology.md                 # Formal experimental methodology
+    ├── results_summary.md             # Auto-generated multi-model summary table
+    └── research_report.md             # Written research report
 ```

@@ -130,7 +130,7 @@ Key analytical aspects to examine:
 
 ## 10. Reproducibility
 
-Complete reproduction instructions, parameter settings, and environment scripts are detailed in `REPRODUCIBILITY.md`.
+Complete reproduction instructions, parameter settings, and isolated environment setup scripts are detailed in `README.md`.
 
 ## References
 
