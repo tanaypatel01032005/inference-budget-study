@@ -4,7 +4,7 @@
 
 A controlled, reproducible empirical study of **inference-time scaling** (self-consistency / majority voting across $N \in \{1, 3, 5, 10, 20\}$) across **2 benchmarks (`GSM8K` + `MATH-500`)**, **5 open-weight model families**, and **36,000 completions**—evaluated with **200-ordering averaging**, **token-cost accounting**, and **question-aligned paired permutation tests**.
 
-**Quick Jump:** [About](#about) · [Novelty](#novelty-problem--solution) · [Key Takeaways](#key-takeaways) · [MATH-500 (Hard Math)](#math-500-results-competition-math--4-models) · [GSM8K (Baseline Math)](#gsm8k-results-grade-school-math--5-models) · [Paired Tests](#paired-statistical-significance) · [Methodology](#experimental-design) · [Reproducibility](#reproducibility-guide)
+**Quick Jump:** [About](#about) · [Novelty](#novelty-problem--solution) · [Real-World Applications](#real-world-applications--benefits) · [Key Takeaways](#key-takeaways) · [MATH-500 (Hard Math)](#math-500-results-competition-math--4-models) · [GSM8K (Baseline Math)](#gsm8k-results-grade-school-math--5-models) · [Paired Tests](#paired-statistical-significance) · [Implementation](#system-architecture--implementation) · [Reproducibility](#reproducibility-guide)
 
 ---
 
@@ -22,6 +22,23 @@ To eliminate confounding variables, every benchmark uses a frozen **200-question
 - **Eliminating Ordering Luck:** Single-pass or single-seed evaluations can flip model rankings by chance (e.g., `phi4-mini` appearing ahead of `qwen25-7b` at $N=1$ on GSM8K under `seed=42`). Computing exact $N=1$ expectations and averaging across **200 seeded permutations** per question removes sampling-order artifacts.
 - **Pinpointing Exact Compute Saturation:** Rather than guessing where majority voting plateaus, question-aligned paired tests isolate the exact budget where marginal gains turn statistically flat—showing that saturation shifts with **family and difficulty** (on GSM8K, `gemma2-9b` by $N=3$ and top peers by $N=10$; on `MATH-500`, `llama31-8b` and `mistral-7b` still scale significantly through $N=20$).
 - **Compute-Normalized "Small Beats Big" Parity:** Evaluating accuracy against total generated tokens reveals that smart inference-time budgeting outperforms brute-force scaling—a **3.8B** model (`phi4-mini`) reaches parity with **7.6B–9.2B** models on GSM8K, and on `MATH-500` overtakes **7.6B** `qwen25-7b` at $N=10$–$20$ (`61.79%`/`62.30%` vs `61.64%`) using up to **2.5× fewer tokens**.
+
+---
+
+## Real-World Applications & Benefits
+
+Understanding how accuracy scales with sampled generations ($N$) and token expenditure translates directly into production engineering decisions:
+
+1. **Inference Cost Optimization (LLM FinOps & Latency Budgets):**
+   Running $N=20$ everywhere wastes 2×–4× GPU compute on queries where accuracy already plateaus by $N=5$–$10$ (saving ~50%–75% of token cost and serving capacity without losing statistically significant accuracy). On `MATH-500`, picking `phi4-mini` at $N=10$ (`61.79%`, `6,085` tok/Q) over `qwen25-7b` at $N=20$ (`61.64%`, `15,054` tok/Q) yields higher accuracy at **2.5× lower token cost**.
+2. **Edge & Local GPU Deployment ("Small Beats Big"):**
+   Small quantized models (`3.8B` `phi4-mini` in `Q4_K_M`, ~2.5 GB VRAM) combined with moderate test-time voting ($N=5$–$10$) match or exceed `7B–9B` models on standard 8 GB consumer GPUs and edge hardware—allowing teams to deploy smaller models without buying larger GPUs.
+3. **Difficulty-Aware Compute Routing (Adaptive Test-Time Compute):**
+   The inverted-U gain curve across difficulty tiers shows routers should **allocate $N$ dynamically**: use $N=1$–$3$ for routine arithmetic (`GSM8K`-level), scale to $N=10$ for intermediate multi-step problems (`MATH` Levels 2–3, where consensus delivers **+19 to +26 pp** gains), and escalate frontier problems (`Level 5`, <30% pass@1) to tool-use or step verifiers rather than burning tokens on unguided resampling.
+4. **EdTech, Tutoring & Financial/Engineering Reasoning:**
+   In domains where occasional arithmetic or sign slips derail multi-step derivations (grading assistants, quantitative QA, code-free math solvers), self-consistency turns brittle single-pass generation (`86.8%` on `llama31-8b`) into reliable consensus (**95.5%**).
+5. **Rigorous LLM Evaluation Practice:**
+   The pipeline demonstrates how single-ordering evaluations can produce misleading model rankings, giving evaluation teams a drop-in statistical blueprint (ordering averaging + question-aligned paired permutation tests + token accounting).
 
 ---
 
@@ -154,6 +171,32 @@ All transitions use **question-aligned paired bootstrap CIs** (`10,000` resample
 | `gemma2-9b` | `google/gemma-2-9b-it` | `gemma2:9b` | Gemma 2 (Google) | 9.2B | GSM8K |
 
 > **Provenance notes:** Raw JSONL metadata confirmed all Mistral completions used Ollama tag `mistral` (`Mistral-7B-Instruct-v0.3`, 7.2B), correcting an earlier `ministral-8b` label. On GSM8K `qwen25-7b`, questions 1–5 (`100` rows) recorded `"Qwen/Qwen2.5-7B-Instruct"` and questions 6–200 (`3,900` rows) recorded `"qwen2.5:7b"`. On MATH-500 `llama31-8b`, 4 retried `Connection error.` rows were pruned cleanly leaving 4,000 valid completions.
+
+---
+
+## System Architecture & Implementation
+
+The codebase (`src/inference_budget/` + `scripts/`) is structured as a modular, deterministic 6-stage pipeline with isolated caching and 89 automated unit/integration tests:
+
+1. **Benchmark Configuration & Isolated Environment (`config/config.yaml`, `src/inference_budget/config.py`):**
+   `apply_benchmark_config` deep-copies base settings and scopes `dataset`, `generation.max_tokens` (`1024` for `gsm8k`; `2048` for `math500`), and isolated output directories (`results/` vs. `results/math500/`) via `--benchmark`. `configure_isolated_caches` pins `HF_HOME`, `TORCH_HOME`, `PIP_CACHE_DIR`, `MPLCONFIGDIR`, and temp directories inside `.cache/` to prevent polluting global system drives.
+2. **Stratified Dataset Sampling (`src/inference_budget/dataset.py`, `scripts/download_dataset.py`):**
+   - `gsm8k`: Samples `200` test problems uniformly without replacement (`random_seed=42`) and parses reference answers after `####`.
+   - `math500`: Applies largest-remainder proportional stratification (`select_math500_questions`) across difficulty Levels 1–5 of `HuggingFaceH4/MATH-500` (`seed=42`), freezing questions, subjects, levels, and selection indices into `data/processed/` and `data/metadata/`.
+3. **Resumable Multi-Backend Generation (`scripts/run_ollama.py`, `scripts/run_hf_local.py`):**
+   - Requests are keyed deterministically by `custom_id` (`<benchmark>_q<question_id>_g<gen_id>`). Both runners inspect existing JSONL logs (`load_completed_ids`) and submit only missing/failed items, flushing each record immediately (`out_f.flush()`) for crash-safe resumption.
+   - `run_ollama.py` executes concurrent OpenAI-compatible requests (`ThreadPoolExecutor`) against local `Q4_K_M` models; `run_hf_local.py` runs batched `transformers` (`bitsandbytes` NF4 4-bit) or `vLLM` generation using the shared zero-shot template ([prompts/math_reasoning.txt](prompts/math_reasoning.txt)).
+4. **Multi-Method Extraction & Dual-Mode Normalization (`src/inference_budget/parsing.py`):**
+   - `extract_model_answer` scans responses in priority order (`FINAL_ANSWER:`, `FINAL ANSWER:`, `####`, brace-balanced `\boxed{...}`), taking the **last** non-placeholder match per response.
+   - `normalize_answer` (`mode="numeric"`, GSM8K) canonicalizes decimals/integers and strips units without conflating `1/2` and `0.5`.
+   - `normalize_math_answer` (`mode="math"`, MATH-500) performs brace-balanced LaTeX unwrapping (`\boxed`, `\text`, `\mathrm`), normalizes `\dfrac`/`\tfrac`/`\left`/`\right`/`\cdot`, expands `\frac12` and `\sqrt2`, strips thousands separators only on pure numeric literals (preserving ordered-pair tuples like `(3,\frac{\pi}{2})`), and evaluates exact `Fraction` equivalence in `answers_match`.
+5. **Integrity Validation, Ordering Averaging & Plurality Voting (`src/inference_budget/voting.py`, `src/inference_budget/evaluation.py`, `scripts/evaluate.py`):**
+   - `check_result_integrity` asserts exact row cardinality (`200 × 20`), valid `custom_id` bounds, zero duplicates, complete generation coverage per question, and zero unresolved request errors.
+   - `run_evaluation` sorts each question's 20 completions by `generation_id` (making evaluation 100% invariant to JSONL file order). At $N=1$, it computes exact order-free expectation across all 20 completions; for $N \in \{3, 5, 10, 20\}$, it averages outcomes and cumulative token usage (`prompt_tokens + completion_tokens`) across `200` permutations seeded by `shuffle_seed + question_id`.
+   - `majority_vote` selects the highest-frequency normalized prediction with a deterministic earliest-occurrence tie-breaker while ignoring `None` (unparseable) answers in vote counts without shrinking the 200-question denominator.
+6. **Paired Statistical Inference & Visualization (`src/inference_budget/analysis.py`, `scripts/analyze.py`):**
+   - Uses the **question** (`n=200`) as the statistical unit: computes `10,000`-resample question-level bootstrap CIs (`bootstrap_accuracy_ci`), within-model paired marginal transition CIs and two-sided paired sign-flip permutation p-values (`compute_paired_marginal_gains`), and pairwise cross-model paired tests at $N \in \{1, 5, 20\}$ (`compute_paired_model_comparisons`).
+   - Generates color-consistent, collision-resolved figures (`multi_model_comparison.png`, `multi_model_accuracy_vs_tokens.png`, `multi_model_marginal_gain.png`) plus machine-readable CSV/JSON/Markdown summaries.
 
 ---
 
