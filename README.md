@@ -80,12 +80,18 @@ To measure that trade-off cleanly:
 | `gemma2-9b` | 9.2B | 92.37% | 93.20% | 93.48% | 93.46% | 93.50% | +1.13 pp ($p=0.0522$) | **5,751** |
 | `mistral-7b` | 7.2B | 51.22% | 58.75% | 66.67% | 73.34% | **77.20%** | **+25.97 pp** ($p=0.0001$) | 7,824 |
 
-<details>
-<summary><b>Show GSM8K charts & paired saturation table</b></summary>
+**Key GSM8K Observations:**
+- **`qwen25-7b` leads across every budget (`93.72% → 96.26%`),** correcting an earlier single-shuffle (`seed=42`) estimate where `phi4-mini` appeared ahead at $N=1$.
+- **Early saturation for strong models:** `gemma2-9b` levels off right after **$N=3$**, while `qwen25-7b`, `phi4-mini`, and `llama31-8b` plateau after **$N=10$** ($10 \to 20$ $p \ge 0.115$).
+- **Majority voting closes the gap:** `llama31-8b` starts significantly behind at $N=1$ (`86.75%`), then catches the top group at $N=20$ (`95.50%`, all top-4 pairwise $p \ge 0.148$). Meanwhile `mistral-7b` jumps **+25.97 pp** and keeps climbing past $N=20$.
+- **Token sweet spot:** `qwen25-7b` at $N=3$ (`1,277` tok/Q, `95.25%`) matches `llama31-8b` at $N=20$ (`6,899` tok/Q, `95.50%`) using **5.4× fewer tokens**.
 
 ![GSM8K Accuracy Scaling Curve](results/analysis/figures/multi_model_comparison.png)
 
 ![GSM8K Accuracy vs Token Cost](results/analysis/figures/multi_model_accuracy_vs_tokens.png)
+
+<details>
+<summary><b>More GSM8K & paired statistical details (marginal gain bars & p-value table)</b></summary>
 
 ![GSM8K Marginal Accuracy Gains](results/analysis/figures/multi_model_marginal_gain.png)
 
