@@ -13,6 +13,12 @@ When solving multi-step math problems, an LLM can sample **1 answer** ($N=1$) or
 
 To answer this fairly without confounding variables, all **5 models** (`qwen25-7b` 7.6B, `phi4-mini` 3.8B, `gemma2-9b` 9.2B, `llama31-8b` 8.0B, and `mistral-7b` 7.2B) are evaluated on the exact same frozen **200-question GSM8K** test sample using an identical prompt template, identical sampling hyperparameters, expectation/averaging over **200 completion orderings** per question, deterministic tie-breaking, and paired statistical tests (**20,000 completions total**).
 
+### Novelty: Problem → Solution
+
+- **Eliminating Ordering Luck:** Single-pass or single-seed evaluations can flip model rankings by chance (e.g., `phi4-mini` appearing ahead of `qwen25-7b` at $N=1$ under `seed=42`). Computing exact $N=1$ expectations and averaging across **200 seeded permutations** per question removes sampling-order artifacts.
+- **Pinpointing Exact Compute Saturation:** Rather than guessing where majority voting plateaus, question-aligned paired tests isolate the exact budget where marginal gains turn statistically flat—showing that saturation is **family-specific** (`gemma2-9b` by $N=3$, `qwen25-7b` / `phi4-mini` / `llama31-8b` by $N=10$, while `mistral-7b` remains unsaturated at $N=20$ with a **+25.97 pp** climb).
+- **Compute-Normalized "Small Beats Big" Parity:** Evaluating accuracy against total generated tokens reveals that smart inference-time budgeting outperforms brute-force scaling—a **3.8B** model (`phi4-mini` at $N=5$) reaches statistical parity with **7.6B–9.2B** models while using **4.2×–5.4× fewer tokens** than an uncalibrated $N=20$ run.
+
 ---
 
 ## Key Results (200 Questions × 20 Generations × 5 Models = 20,000 Completions)
