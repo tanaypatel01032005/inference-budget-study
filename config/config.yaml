@@ -1,0 +1,101 @@
+project:
+  name: inference-budget-study
+  description: "Inference-time computation vs. reasoning quality"
+
+dataset:
+  name: gsm8k
+  config: main
+  split: test
+  sample_size: 200
+  random_seed: 42
+  answer_mode: numeric
+
+experiment:
+  benchmark: gsm8k
+  generations_per_question: 20
+  inference_budgets: [1, 3, 5, 10, 20]
+  shuffle_seed: 42
+  n_orderings: 200
+
+benchmarks:
+  gsm8k:
+    dataset_name: gsm8k
+    dataset_config: main
+    split: test
+    sample_size: 200
+    answer_mode: numeric
+    max_tokens: 1024
+    prompt_template: "prompts/math_reasoning.txt"
+    dataset_processed: "data/processed/gsm8k_test_200.csv"
+    dataset_metadata: "data/metadata/dataset_metadata.json"
+    results_raw: "results/raw/sheshnag_results.jsonl"
+    results_parsed: "results/parsed/generations.csv"
+    results_final: "results/final/evaluation.csv"
+    results_analysis: "results/analysis/"
+    figures: "results/analysis/figures/"
+    results_summary_md: "reports/results_summary.md"
+  math500:
+    dataset_name: HuggingFaceH4/MATH-500
+    dataset_config: null
+    split: test
+    sample_size: 200
+    answer_mode: math
+    max_tokens: 2048
+    prompt_template: "prompts/math_reasoning.txt"
+    dataset_processed: "data/processed/math500_test_200.csv"
+    dataset_metadata: "data/metadata/math500_metadata.json"
+    results_raw: "results/math500/raw/results.jsonl"
+    results_parsed: "results/math500/parsed/generations.csv"
+    results_final: "results/math500/final/evaluation.csv"
+    results_analysis: "results/math500/analysis/"
+    figures: "results/math500/analysis/figures/"
+    results_summary_md: "reports/math500_results_summary.md"
+
+generation:
+  temperature: 0.7
+  top_p: 1.0
+  max_tokens: 1024
+  seed: null  # null = independent stochastic generations
+
+models:
+  - name: qwen25-7b
+    repo_id: Qwen/Qwen2.5-7B-Instruct
+    ollama_tag: qwen2.5:7b
+    family: Qwen 2.5 (Alibaba)
+    params: 7.6B
+  - name: llama31-8b
+    repo_id: meta-llama/Llama-3.1-8B-Instruct
+    ollama_tag: llama3.1:8b
+    family: Llama 3.1 (Meta)
+    params: 8.0B
+  - name: gemma2-9b
+    repo_id: google/gemma-2-9b-it
+    ollama_tag: gemma2:9b
+    family: Gemma 2 (Google)
+    params: 9.2B
+  - name: phi4-mini
+    repo_id: microsoft/Phi-4-mini-instruct
+    ollama_tag: phi4-mini
+    family: Phi-4 (Microsoft)
+    params: 3.8B
+    trust_remote_code: true
+  - name: mistral-7b
+    repo_id: mistralai/Mistral-7B-Instruct-v0.3
+    ollama_tag: mistral
+    family: Mistral (Mistral AI)
+    params: 7.2B
+
+analysis:
+  bootstrap_samples: 10000
+  confidence_level: 0.95
+  bootstrap_seed: 42
+
+paths:
+  prompt_template: "prompts/math_reasoning.txt"
+  dataset_processed: "data/processed/gsm8k_test_200.csv"
+  dataset_metadata: "data/metadata/dataset_metadata.json"
+  results_raw: "results/raw/sheshnag_results.jsonl"
+  results_parsed: "results/parsed/generations.csv"
+  results_final: "results/final/evaluation.csv"
+  results_analysis: "results/analysis/"
+  figures: "results/analysis/figures/"

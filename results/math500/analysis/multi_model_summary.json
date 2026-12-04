@@ -1,0 +1,676 @@
+{
+  "qwen25-7b": {
+    "repo_id": "Qwen/Qwen2.5-7B-Instruct",
+    "ollama_tag": "qwen2.5:7b",
+    "family": "Qwen 2.5 (Alibaba)",
+    "params": "7.6B",
+    "summary": [
+      {
+        "N": 1,
+        "total": 200,
+        "correct": 106.4,
+        "incorrect": 93.6,
+        "accuracy": 0.532,
+        "mean_prompt_tokens": 151.985,
+        "mean_completion_tokens": 600.726,
+        "mean_total_tokens": 752.711,
+        "ci_lower": 0.47450000000000003,
+        "ci_upper": 0.5895
+      },
+      {
+        "N": 3,
+        "total": 200,
+        "correct": 112.555,
+        "incorrect": 87.445,
+        "accuracy": 0.562775,
+        "mean_prompt_tokens": 455.955,
+        "mean_completion_tokens": 1803.303725,
+        "mean_total_tokens": 2259.258725,
+        "ci_lower": 0.50219875,
+        "ci_upper": 0.623575
+      },
+      {
+        "N": 5,
+        "total": 200,
+        "correct": 117.34,
+        "incorrect": 82.66,
+        "accuracy": 0.5867,
+        "mean_prompt_tokens": 759.925,
+        "mean_completion_tokens": 3000.857625,
+        "mean_total_tokens": 3760.7826250000003,
+        "ci_lower": 0.52439875,
+        "ci_upper": 0.649450625
+      },
+      {
+        "N": 10,
+        "total": 200,
+        "correct": 121.115,
+        "incorrect": 78.885,
+        "accuracy": 0.605575,
+        "mean_prompt_tokens": 1519.85,
+        "mean_completion_tokens": 6002.9295999999995,
+        "mean_total_tokens": 7522.7796,
+        "ci_lower": 0.541273125,
+        "ci_upper": 0.6694762499999999
+      },
+      {
+        "N": 20,
+        "total": 200,
+        "correct": 123.275,
+        "incorrect": 76.725,
+        "accuracy": 0.616375,
+        "mean_prompt_tokens": 3039.7,
+        "mean_completion_tokens": 12014.52,
+        "mean_total_tokens": 15054.22,
+        "ci_lower": 0.548146875,
+        "ci_upper": 0.683028125
+      }
+    ],
+    "paired_marginal_gains": [
+      {
+        "from_N": 1,
+        "to_N": 3,
+        "delta_accuracy": 0.030775,
+        "additional_generations": 2,
+        "accuracy_gain_per_generation": 0.0153875,
+        "ci_lower": 0.023399999999999997,
+        "ci_upper": 0.03835,
+        "p_value": 9.999000099990002e-05,
+        "significant": true
+      },
+      {
+        "from_N": 3,
+        "to_N": 5,
+        "delta_accuracy": 0.023925000000000002,
+        "additional_generations": 2,
+        "accuracy_gain_per_generation": 0.011962500000000001,
+        "ci_lower": 0.016075000000000002,
+        "ci_upper": 0.032575,
+        "p_value": 9.999000099990002e-05,
+        "significant": true
+      },
+      {
+        "from_N": 5,
+        "to_N": 10,
+        "delta_accuracy": 0.018875,
+        "additional_generations": 5,
+        "accuracy_gain_per_generation": 0.0037749999999999997,
+        "ci_lower": 0.009775,
+        "ci_upper": 0.029224999999999994,
+        "p_value": 9.999000099990002e-05,
+        "significant": true
+      },
+      {
+        "from_N": 10,
+        "to_N": 20,
+        "delta_accuracy": 0.0108,
+        "additional_generations": 10,
+        "accuracy_gain_per_generation": 0.00108,
+        "ci_lower": -0.0017256249999999954,
+        "ci_upper": 0.024024999999999998,
+        "p_value": 0.10488951104889511,
+        "significant": false
+      }
+    ]
+  },
+  "llama31-8b": {
+    "repo_id": "meta-llama/Llama-3.1-8B-Instruct",
+    "ollama_tag": "llama3.1:8b",
+    "family": "Llama 3.1 (Meta)",
+    "params": "8.0B",
+    "summary": [
+      {
+        "N": 1,
+        "total": 200,
+        "correct": 77.4,
+        "incorrect": 122.6,
+        "accuracy": 0.387,
+        "mean_prompt_tokens": 130.46,
+        "mean_completion_tokens": 661.24225,
+        "mean_total_tokens": 791.70225,
+        "ci_lower": 0.33549999999999996,
+        "ci_upper": 0.439
+      },
+      {
+        "N": 3,
+        "total": 200,
+        "correct": 87.66,
+        "incorrect": 112.34,
+        "accuracy": 0.43829999999999997,
+        "mean_prompt_tokens": 391.38,
+        "mean_completion_tokens": 1981.06385,
+        "mean_total_tokens": 2372.44385,
+        "ci_lower": 0.38199937500000003,
+        "ci_upper": 0.49417500000000003
+      },
+      {
+        "N": 5,
+        "total": 200,
+        "correct": 96.265,
+        "incorrect": 103.735,
+        "accuracy": 0.481325,
+        "mean_prompt_tokens": 652.3,
+        "mean_completion_tokens": 3311.3426,
+        "mean_total_tokens": 3963.6426,
+        "ci_lower": 0.421573125,
+        "ci_upper": 0.5402256249999999
+      },
+      {
+        "N": 10,
+        "total": 200,
+        "correct": 105.705,
+        "incorrect": 94.295,
+        "accuracy": 0.528525,
+        "mean_prompt_tokens": 1304.6,
+        "mean_completion_tokens": 6621.706925,
+        "mean_total_tokens": 7926.306925,
+        "ci_lower": 0.46479625,
+        "ci_upper": 0.590075625
+      },
+      {
+        "N": 20,
+        "total": 200,
+        "correct": 109.88,
+        "incorrect": 90.12,
+        "accuracy": 0.5494,
+        "mean_prompt_tokens": 2609.2,
+        "mean_completion_tokens": 13224.845,
+        "mean_total_tokens": 15834.045,
+        "ci_lower": 0.479345,
+        "ci_upper": 0.6171749999999999
+      }
+    ],
+    "paired_marginal_gains": [
+      {
+        "from_N": 1,
+        "to_N": 3,
+        "delta_accuracy": 0.051300000000000005,
+        "additional_generations": 2,
+        "accuracy_gain_per_generation": 0.025650000000000003,
+        "ci_lower": 0.042225,
+        "ci_upper": 0.06067500000000001,
+        "p_value": 9.999000099990002e-05,
+        "significant": true
+      },
+      {
+        "from_N": 3,
+        "to_N": 5,
+        "delta_accuracy": 0.043024999999999994,
+        "additional_generations": 2,
+        "accuracy_gain_per_generation": 0.021512499999999997,
+        "ci_lower": 0.03365,
+        "ci_upper": 0.05254999999999999,
+        "p_value": 9.999000099990002e-05,
+        "significant": true
+      },
+      {
+        "from_N": 5,
+        "to_N": 10,
+        "delta_accuracy": 0.047200000000000006,
+        "additional_generations": 5,
+        "accuracy_gain_per_generation": 0.00944,
+        "ci_lower": 0.035024375,
+        "ci_upper": 0.059849999999999993,
+        "p_value": 9.999000099990002e-05,
+        "significant": true
+      },
+      {
+        "from_N": 10,
+        "to_N": 20,
+        "delta_accuracy": 0.020874999999999994,
+        "additional_generations": 10,
+        "accuracy_gain_per_generation": 0.0020874999999999995,
+        "ci_lower": 0.002375000000000001,
+        "ci_upper": 0.040374999999999994,
+        "p_value": 0.030996900309969003,
+        "significant": true
+      }
+    ]
+  },
+  "phi4-mini": {
+    "repo_id": "microsoft/Phi-4-mini-instruct",
+    "ollama_tag": "phi4-mini",
+    "family": "Phi-4 (Microsoft)",
+    "params": "3.8B",
+    "summary": [
+      {
+        "N": 1,
+        "total": 200,
+        "correct": 96.55,
+        "incorrect": 103.45,
+        "accuracy": 0.48275,
+        "mean_prompt_tokens": 122.41,
+        "mean_completion_tokens": 486.25775,
+        "mean_total_tokens": 608.6677500000001,
+        "ci_lower": 0.42950000000000005,
+        "ci_upper": 0.5345
+      },
+      {
+        "N": 3,
+        "total": 200,
+        "correct": 107.30499999999999,
+        "incorrect": 92.69500000000001,
+        "accuracy": 0.5365249999999999,
+        "mean_prompt_tokens": 367.23,
+        "mean_completion_tokens": 1458.4623000000001,
+        "mean_total_tokens": 1825.6923000000002,
+        "ci_lower": 0.47824812499999997,
+        "ci_upper": 0.5926518749999999
+      },
+      {
+        "N": 5,
+        "total": 200,
+        "correct": 116.415,
+        "incorrect": 83.585,
+        "accuracy": 0.582075,
+        "mean_prompt_tokens": 612.05,
+        "mean_completion_tokens": 2429.891975,
+        "mean_total_tokens": 3041.941975,
+        "ci_lower": 0.5204475,
+        "ci_upper": 0.641125
+      },
+      {
+        "N": 10,
+        "total": 200,
+        "correct": 123.575,
+        "incorrect": 76.425,
+        "accuracy": 0.6178750000000001,
+        "mean_prompt_tokens": 1224.1,
+        "mean_completion_tokens": 4861.271375,
+        "mean_total_tokens": 6085.371375,
+        "ci_lower": 0.55319875,
+        "ci_upper": 0.6799
+      },
+      {
+        "N": 20,
+        "total": 200,
+        "correct": 124.6,
+        "incorrect": 75.4,
+        "accuracy": 0.623,
+        "mean_prompt_tokens": 2448.2,
+        "mean_completion_tokens": 9725.155,
+        "mean_total_tokens": 12173.355,
+        "ci_lower": 0.55549875,
+        "ci_upper": 0.687925625
+      }
+    ],
+    "paired_marginal_gains": [
+      {
+        "from_N": 1,
+        "to_N": 3,
+        "delta_accuracy": 0.053774999999999996,
+        "additional_generations": 2,
+        "accuracy_gain_per_generation": 0.026887499999999998,
+        "ci_lower": 0.044399375,
+        "ci_upper": 0.0633,
+        "p_value": 9.999000099990002e-05,
+        "significant": true
+      },
+      {
+        "from_N": 3,
+        "to_N": 5,
+        "delta_accuracy": 0.04555,
+        "additional_generations": 2,
+        "accuracy_gain_per_generation": 0.022775,
+        "ci_lower": 0.035774999999999994,
+        "ci_upper": 0.05605124999999998,
+        "p_value": 9.999000099990002e-05,
+        "significant": true
+      },
+      {
+        "from_N": 5,
+        "to_N": 10,
+        "delta_accuracy": 0.0358,
+        "additional_generations": 5,
+        "accuracy_gain_per_generation": 0.00716,
+        "ci_lower": 0.02377437500000001,
+        "ci_upper": 0.048575,
+        "p_value": 9.999000099990002e-05,
+        "significant": true
+      },
+      {
+        "from_N": 10,
+        "to_N": 20,
+        "delta_accuracy": 0.005125000000000001,
+        "additional_generations": 10,
+        "accuracy_gain_per_generation": 0.0005125000000000002,
+        "ci_lower": -0.006249999999999999,
+        "ci_upper": 0.0161,
+        "p_value": 0.37176282371762825,
+        "significant": false
+      }
+    ]
+  },
+  "mistral-7b": {
+    "repo_id": "mistralai/Mistral-7B-Instruct-v0.3",
+    "ollama_tag": "mistral",
+    "family": "Mistral (Mistral AI)",
+    "params": "7.2B",
+    "summary": [
+      {
+        "N": 1,
+        "total": 200,
+        "correct": 19.4,
+        "incorrect": 180.6,
+        "accuracy": 0.09699999999999999,
+        "mean_prompt_tokens": 144.99,
+        "mean_completion_tokens": 505.16324999999995,
+        "mean_total_tokens": 650.15325,
+        "ci_lower": 0.07299375000000005,
+        "ci_upper": 0.12325
+      },
+      {
+        "N": 3,
+        "total": 200,
+        "correct": 21.745,
+        "incorrect": 178.255,
+        "accuracy": 0.108725,
+        "mean_prompt_tokens": 434.97,
+        "mean_completion_tokens": 1517.143075,
+        "mean_total_tokens": 1952.113075,
+        "ci_lower": 0.0806,
+        "ci_upper": 0.139525
+      },
+      {
+        "N": 5,
+        "total": 200,
+        "correct": 25.885,
+        "incorrect": 174.115,
+        "accuracy": 0.129425,
+        "mean_prompt_tokens": 724.95,
+        "mean_completion_tokens": 2525.975825,
+        "mean_total_tokens": 3250.9258250000003,
+        "ci_lower": 0.09579937499999999,
+        "ci_upper": 0.16589999999999996
+      },
+      {
+        "N": 10,
+        "total": 200,
+        "correct": 31.09,
+        "incorrect": 168.91,
+        "accuracy": 0.15545,
+        "mean_prompt_tokens": 1449.9,
+        "mean_completion_tokens": 5053.329575,
+        "mean_total_tokens": 6503.229575,
+        "ci_lower": 0.115674375,
+        "ci_upper": 0.198675625
+      },
+      {
+        "N": 20,
+        "total": 200,
+        "correct": 35.17,
+        "incorrect": 164.82999999999998,
+        "accuracy": 0.17585,
+        "mean_prompt_tokens": 2899.8,
+        "mean_completion_tokens": 10103.265,
+        "mean_total_tokens": 13003.065,
+        "ci_lower": 0.126798125,
+        "ci_upper": 0.227650625
+      }
+    ],
+    "paired_marginal_gains": [
+      {
+        "from_N": 1,
+        "to_N": 3,
+        "delta_accuracy": 0.011725,
+        "additional_generations": 2,
+        "accuracy_gain_per_generation": 0.0058625,
+        "ci_lower": 0.006774999999999999,
+        "ci_upper": 0.017,
+        "p_value": 9.999000099990002e-05,
+        "significant": true
+      },
+      {
+        "from_N": 3,
+        "to_N": 5,
+        "delta_accuracy": 0.0207,
+        "additional_generations": 2,
+        "accuracy_gain_per_generation": 0.01035,
+        "ci_lower": 0.013499375000000003,
+        "ci_upper": 0.028599999999999993,
+        "p_value": 9.999000099990002e-05,
+        "significant": true
+      },
+      {
+        "from_N": 5,
+        "to_N": 10,
+        "delta_accuracy": 0.026025,
+        "additional_generations": 5,
+        "accuracy_gain_per_generation": 0.0052049999999999996,
+        "ci_lower": 0.015224999999999999,
+        "ci_upper": 0.03795062499999999,
+        "p_value": 9.999000099990002e-05,
+        "significant": true
+      },
+      {
+        "from_N": 10,
+        "to_N": 20,
+        "delta_accuracy": 0.0204,
+        "additional_generations": 10,
+        "accuracy_gain_per_generation": 0.00204,
+        "ci_lower": 0.003798750000000012,
+        "ci_upper": 0.03810062499999999,
+        "p_value": 0.0193980601939806,
+        "significant": true
+      }
+    ]
+  },
+  "pairwise_model_comparisons": [
+    {
+      "N": 1,
+      "model_a": "qwen25-7b",
+      "model_b": "llama31-8b",
+      "accuracy_a": 0.5319999999999999,
+      "accuracy_b": 0.387,
+      "delta": 0.145,
+      "ci_lower": 0.09399375000000004,
+      "ci_upper": 0.195,
+      "p_value": 9.999000099990002e-05,
+      "significant": true
+    },
+    {
+      "N": 1,
+      "model_a": "qwen25-7b",
+      "model_b": "phi4-mini",
+      "accuracy_a": 0.5319999999999999,
+      "accuracy_b": 0.48275,
+      "delta": 0.04925000000000001,
+      "ci_lower": 0.010250000000000004,
+      "ci_upper": 0.08850000000000001,
+      "p_value": 0.0163983601639836,
+      "significant": true
+    },
+    {
+      "N": 1,
+      "model_a": "qwen25-7b",
+      "model_b": "mistral-7b",
+      "accuracy_a": 0.5319999999999999,
+      "accuracy_b": 0.09699999999999999,
+      "delta": 0.435,
+      "ci_lower": 0.3814937500000001,
+      "ci_upper": 0.48974999999999996,
+      "p_value": 9.999000099990002e-05,
+      "significant": true
+    },
+    {
+      "N": 1,
+      "model_a": "llama31-8b",
+      "model_b": "phi4-mini",
+      "accuracy_a": 0.387,
+      "accuracy_b": 0.48275,
+      "delta": -0.09574999999999999,
+      "ci_lower": -0.12925624999999996,
+      "ci_upper": -0.06275,
+      "p_value": 9.999000099990002e-05,
+      "significant": true
+    },
+    {
+      "N": 1,
+      "model_a": "llama31-8b",
+      "model_b": "mistral-7b",
+      "accuracy_a": 0.387,
+      "accuracy_b": 0.09699999999999999,
+      "delta": 0.29,
+      "ci_lower": 0.24599375000000007,
+      "ci_upper": 0.33425625,
+      "p_value": 9.999000099990002e-05,
+      "significant": true
+    },
+    {
+      "N": 1,
+      "model_a": "phi4-mini",
+      "model_b": "mistral-7b",
+      "accuracy_a": 0.48275,
+      "accuracy_b": 0.09699999999999999,
+      "delta": 0.38575000000000004,
+      "ci_lower": 0.34049999999999997,
+      "ci_upper": 0.43174999999999997,
+      "p_value": 9.999000099990002e-05,
+      "significant": true
+    },
+    {
+      "N": 5,
+      "model_a": "qwen25-7b",
+      "model_b": "llama31-8b",
+      "accuracy_a": 0.5867,
+      "accuracy_b": 0.48132499999999995,
+      "delta": 0.10537499999999998,
+      "ci_lower": 0.042374375,
+      "ci_upper": 0.16774999999999998,
+      "p_value": 0.0012998700129987,
+      "significant": true
+    },
+    {
+      "N": 5,
+      "model_a": "qwen25-7b",
+      "model_b": "phi4-mini",
+      "accuracy_a": 0.5867,
+      "accuracy_b": 0.582075,
+      "delta": 0.004625000000000013,
+      "ci_lower": -0.04470062499999999,
+      "ci_upper": 0.05395187499999997,
+      "p_value": 0.8461153884611539,
+      "significant": false
+    },
+    {
+      "N": 5,
+      "model_a": "qwen25-7b",
+      "model_b": "mistral-7b",
+      "accuracy_a": 0.5867,
+      "accuracy_b": 0.129425,
+      "delta": 0.457275,
+      "ci_lower": 0.39694875,
+      "ci_upper": 0.5189275,
+      "p_value": 9.999000099990002e-05,
+      "significant": true
+    },
+    {
+      "N": 5,
+      "model_a": "llama31-8b",
+      "model_b": "phi4-mini",
+      "accuracy_a": 0.48132499999999995,
+      "accuracy_b": 0.582075,
+      "delta": -0.10074999999999999,
+      "ci_lower": -0.14532499999999998,
+      "ci_upper": -0.05617375000000002,
+      "p_value": 9.999000099990002e-05,
+      "significant": true
+    },
+    {
+      "N": 5,
+      "model_a": "llama31-8b",
+      "model_b": "mistral-7b",
+      "accuracy_a": 0.48132499999999995,
+      "accuracy_b": 0.129425,
+      "delta": 0.35190000000000005,
+      "ci_lower": 0.297299375,
+      "ci_upper": 0.40722687499999993,
+      "p_value": 9.999000099990002e-05,
+      "significant": true
+    },
+    {
+      "N": 5,
+      "model_a": "phi4-mini",
+      "model_b": "mistral-7b",
+      "accuracy_a": 0.582075,
+      "accuracy_b": 0.129425,
+      "delta": 0.45265,
+      "ci_lower": 0.39654937500000004,
+      "ci_upper": 0.50905,
+      "p_value": 9.999000099990002e-05,
+      "significant": true
+    },
+    {
+      "N": 20,
+      "model_a": "qwen25-7b",
+      "model_b": "llama31-8b",
+      "accuracy_a": 0.616375,
+      "accuracy_b": 0.5494,
+      "delta": 0.06697499999999999,
+      "ci_lower": -0.008077499999999977,
+      "ci_upper": 0.14215124999999998,
+      "p_value": 0.08499150084991501,
+      "significant": false
+    },
+    {
+      "N": 20,
+      "model_a": "qwen25-7b",
+      "model_b": "phi4-mini",
+      "accuracy_a": 0.616375,
+      "accuracy_b": 0.623,
+      "delta": -0.006624999999999996,
+      "ci_lower": -0.06842937499999996,
+      "ci_upper": 0.054575625,
+      "p_value": 0.8287171282871713,
+      "significant": false
+    },
+    {
+      "N": 20,
+      "model_a": "qwen25-7b",
+      "model_b": "mistral-7b",
+      "accuracy_a": 0.616375,
+      "accuracy_b": 0.17585,
+      "delta": 0.44052499999999994,
+      "ci_lower": 0.368825,
+      "ci_upper": 0.512525,
+      "p_value": 9.999000099990002e-05,
+      "significant": true
+    },
+    {
+      "N": 20,
+      "model_a": "llama31-8b",
+      "model_b": "phi4-mini",
+      "accuracy_a": 0.5494,
+      "accuracy_b": 0.623,
+      "delta": -0.0736,
+      "ci_lower": -0.13272625,
+      "ci_upper": -0.015823125000000025,
+      "p_value": 0.014098590140985901,
+      "significant": true
+    },
+    {
+      "N": 20,
+      "model_a": "llama31-8b",
+      "model_b": "mistral-7b",
+      "accuracy_a": 0.5494,
+      "accuracy_b": 0.17585,
+      "delta": 0.37355000000000005,
+      "ci_lower": 0.302196875,
+      "ci_upper": 0.445526875,
+      "p_value": 9.999000099990002e-05,
+      "significant": true
+    },
+    {
+      "N": 20,
+      "model_a": "phi4-mini",
+      "model_b": "mistral-7b",
+      "accuracy_a": 0.623,
+      "accuracy_b": 0.17585,
+      "delta": 0.44714999999999994,
+      "ci_lower": 0.37895,
+      "ci_upper": 0.515378125,
+      "p_value": 9.999000099990002e-05,
+      "significant": true
+    }
+  ]
+}
